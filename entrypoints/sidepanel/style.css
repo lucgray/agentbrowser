@@ -116,29 +116,6 @@ button {
   background: var(--ac-bg-1);
 }
 
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 35px;
-  padding: 0 12px 0 8px;
-  color: var(--ac-text);
-}
-
-.brand-lockup {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-.brand-lockup img {
-  display: block;
-  border-radius: 5px;
-}
-
 .icon-button {
   display: inline-flex;
   align-items: center;
@@ -344,6 +321,9 @@ button {
 
 .myna-prompt [data-slot="input-group"] {
   z-index: 1;
+  /* PromptInputBody is a real DOM node (display:contents), so the h-9 override
+     has-[>textarea]:h-auto never matches; unlock height growth explicitly. */
+  height: auto;
   min-height: 56px;
   align-items: center;
   overflow: hidden;
@@ -362,7 +342,7 @@ button {
 
 .myna-textarea {
   min-height: 32px !important;
-  max-height: 132px;
+  max-height: 100px;
   padding: 9px 0 8px;
   color: var(--ac-text);
   font-size: 14px;
@@ -371,6 +351,24 @@ button {
 
 .myna-textarea::placeholder {
   color: var(--ac-text-muted);
+}
+
+.myna-textarea {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ac-border) transparent;
+}
+
+.myna-textarea::-webkit-scrollbar {
+  width: 5px;
+}
+
+.myna-textarea::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.myna-textarea::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--ac-border);
 }
 
 .composer-start,
@@ -954,4 +952,260 @@ button {
   color: var(--ac-text-muted);
   font-size: 11px;
   line-height: 1.45;
+}
+
+/* ============ 小八 live-mascot scenes ============ */
+
+/* status row stands alone once the conversation is empty */
+.browser-status.bare {
+  border-radius: 10px;
+}
+
+/* -- empty stage: the perched companion scene -- */
+.empty-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px;
+}
+
+.stage-scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: auto;
+  max-width: 264px;
+  text-align: center;
+}
+
+.stage-bird {
+  position: relative;
+  margin-bottom: 22px;
+}
+
+.stage-bird .myna-bird {
+  position: relative;
+  z-index: 1;
+}
+
+.stage-branch {
+  position: absolute;
+  left: 50%;
+  z-index: 0;
+  bottom: 1px;
+  width: 116px;
+  transform: translateX(-50%);
+}
+
+.branch-ink {
+  stroke: var(--ac-text);
+  opacity: 0.72;
+}
+
+.branch-leaf {
+  fill: var(--ac-accent);
+}
+
+.stage-title {
+  margin: 0 0 7px;
+  color: var(--ac-text);
+  font-size: 15px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+
+.stage-hint {
+  min-height: 2.9em;
+  margin: 0;
+  max-width: 250px;
+  color: var(--ac-text-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.hint-caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 1em;
+  margin-left: 2px;
+  background: var(--ac-text-muted);
+  vertical-align: -0.14em;
+  animation: hint-caret-blink 1.05s steps(1) infinite;
+}
+
+@keyframes hint-caret-blink {
+  0%, 55% { opacity: 1; }
+  56%, 100% { opacity: 0; }
+}
+
+/* connecting: trailing motion lines while 小八 is mid-flight */
+.flight-line {
+  position: absolute;
+  left: 6px;
+  width: 15px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ac-border);
+  animation: flight-trail 0.9s linear infinite;
+}
+
+.fl1 { top: 22px; animation-delay: 0ms; }
+.fl2 { top: 34px; width: 11px; animation-delay: 150ms; }
+.fl3 { top: 46px; width: 8px; animation-delay: 300ms; }
+
+@keyframes flight-trail {
+  0% { opacity: 0; transform: translateX(6px); }
+  35% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(-9px); }
+}
+
+/* -- composer perch: a small bird lands while the agent works -- */
+.bottom-dock {
+  position: relative;
+}
+
+.composer-perch {
+  position: absolute;
+  top: -11px;
+  right: 30px;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-7px) scale(0.72);
+  transform-origin: bottom center;
+  transition:
+    opacity 260ms var(--ac-ease),
+    transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.composer-perch.active {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* -- assistant messages carry a quiet bird head -- */
+.message-bird {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 3px;
+  opacity: 0.92;
+}
+
+/* ============ composer expansion ============ */
+
+.composer-expand {
+  color: var(--ac-text-muted);
+}
+
+.shell.composer-expanded .bottom-dock {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 10px;
+  background: var(--ac-bg-1);
+}
+
+.shell.composer-expanded .tab-context-card {
+  display: none;
+}
+
+.shell.composer-expanded .composer-perch {
+  display: none;
+}
+
+.shell.composer-expanded .myna-prompt {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.shell.composer-expanded .myna-prompt [data-slot="input-group"] {
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+  border-radius: 18px;
+}
+
+.shell.composer-expanded .myna-textarea {
+  flex: 1 1 auto;
+  align-self: stretch;
+  max-height: none;
+  padding: 10px 0;
+  overflow-y: auto;
+  field-sizing: fixed;
+}
+
+.shell.composer-expanded .composer-start,
+.shell.composer-expanded .composer-end {
+  padding-top: 6px;
+}
+
+/* ============ panel entrance: one quick authored arrival ============ */
+
+@keyframes panel-rise {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes bird-arrive {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.9);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.browser-status {
+  animation: panel-rise 240ms var(--ac-ease) 20ms backwards;
+}
+
+.session-row {
+  animation: panel-rise 240ms var(--ac-ease) 70ms backwards;
+}
+
+.bottom-dock {
+  animation: panel-rise 240ms var(--ac-ease) 120ms backwards;
+}
+
+.stage-bird .myna-bird {
+  animation: bird-arrive 480ms cubic-bezier(0.16, 1, 0.3, 1) 100ms backwards;
+}
+
+.stage-title,
+.stage-hint {
+  animation: panel-rise 300ms var(--ac-ease) 300ms backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .browser-status,
+  .session-row,
+  .bottom-dock,
+  .stage-bird .myna-bird,
+  .stage-title,
+  .stage-hint,
+  .hint-caret,
+  .flight-line {
+    animation: none !important;
+  }
+
+  .composer-perch {
+    transition: none;
+  }
 }

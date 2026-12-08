@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { PromptInputMessage } from '@/components/ai-elements/prompt-input'
-import { GlobeIcon, MoreHorizontalIcon } from '@lucide/vue'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import type { MynaBirdState } from './MynaBird.vue'
+import { GlobeIcon, Maximize2Icon, Minimize2Icon, MoreHorizontalIcon } from '@lucide/vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,6 +35,7 @@ import { createChromeHubTransport } from '../../shared/adapters/chrome-hub-trans
 import { createChromeTabContextSource } from '../../shared/adapters/chrome-tab-context'
 import { useChatStore } from '../../shared/stores/chat'
 import { usePluginStore } from '../../shared/stores/plugins'
+import MynaBird from './MynaBird.vue'
 import PluginStore from './PluginStore.vue'
 
 const chat = useChatStore()
@@ -51,6 +53,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   transport.close()
   chat.disconnectTabContext()
+  clearTimeout(doneTimer)
+  clearTimeout(hintTimer)
 })
 
 function attachmentBase64(url: string | undefined) {
@@ -71,6 +75,8 @@ function handleSubmit(message: PromptInputMessage) {
   const usable = attachments.filter(file => file.base64)
   const text = message.text.trim() || (usable.length ? 'Sent with attachments' : '')
   if (!text) return
+  composerExpanded.value = false
+  composerLong.value = false
   chat.send(text, usable)
 }
 
@@ -78,18 +84,88 @@ function handlePromptError(error: { code: string, message: string }) {
   console.warn('[myna] prompt input rejected', error)
 }
 
+// ---- composer expansion: long input earns a full-height editor ----
+const composerExpanded = ref(false)
+const composerLong = ref(false)
+
+function handleComposerInput(event: Event) {
+  const target = event.target
+  if (!(target instanceof HTMLTextAreaElement)) return
+  composerLong.value = target.scrollHeight > 104
+}
+
+function toggleComposerExpanded() {
+  composerExpanded.value = !composerExpanded.value
+}
+
+function handleComposerEscape() {
+  if (composerExpanded.value) composerExpanded.value = false
+}
+
+// ---- 小八 state machine: product state is bird behavior ----
+const doneFlash = ref(false)
+let doneTimer: ReturnType<typeof setTimeout> | undefined
+
+watch(() => chat.streaming, (streaming, was) => {
+  if (was && !streaming) {
+    doneFlash.value = true
+    clearTimeout(doneTimer)
+    doneTimer = setTimeout(() => { doneFlash.value = false }, 900)
+  }
+})
+
+const birdState = computed<MynaBirdState>(() => {
+  if (!chat.connected) return 'connecting'
+  if (chat.streaming) return 'thinking'
+  if (doneFlash.value) return 'done'
+  return 'idle'
+})
+
+// ---- empty-stage rotating hints (typewriter) ----
+const HINTS = [
+  'Select text on the page — 小八 reads it with you',
+  'Hover a video and ask what just happened',
+  'Right-click a passage and Ask Myna',
+]
+const hintText = ref('')
+const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+let hintTimer: ReturnType<typeof setTimeout> | undefined
+
+function typewriterRound(index: number, char: number, deleting: boolean) {
+  const line = HINTS[index] ?? HINTS[0] ?? ''
+  if (!deleting && char <= line.length) {
+    hintText.value = line.slice(0, char)
+    hintTimer = setTimeout(() => typewriterRound(index, char + 1, false), 42)
+    return
+  }
+  if (!deleting) {
+    hintTimer = setTimeout(() => typewriterRound(index, line.length, true), 2400)
+    return
+  }
+  if (char > 0) {
+    hintText.value = line.slice(0, char)
+    hintTimer = setTimeout(() => typewriterRound(index, Math.max(0, char - 3), true), 26)
+    return
+  }
+  const next = (index + 1) % HINTS.length
+  hintTimer = setTimeout(() => typewriterRound(next, 1, false), 350)
+}
+
+if (reduceMotion) {
+  hintText.value = HINTS[0] ?? ''
+} else {
+  typewriterRound(0, 1, false)
+}
 </script>
 
 <template>
-  <div class="shell">
-    <header class="topbar">
-      <div class="brand-lockup">
-        <img src="/icons/logo-22.png" alt="" width="18" height="18">
-        <strong>Myna</strong>
-      </div>
-    </header>
-
-    <section class="browser-status" :class="{ offline: !chat.connected }">
+  <div
+    class="shell"
+    :class="{ 'composer-expanded': composerExpanded }"
+    @input="handleComposerInput"
+    @keydown.escape="handleComposerEscape"
+  >
+    <section class="browser-status" :class="{ offline: !chat.connected, bare: !chat.messages.length }">
       <span class="status-dot" />
       <span class="status-copy">{{ chat.connected ? 'Myna can use this browser' : 'Waiting for the browser bridge' }}</span>
       <DropdownMenu>
@@ -112,12 +188,12 @@ function handlePromptError(error: { code: string, message: string }) {
       </DropdownMenu>
     </section>
 
-    <div class="session-row">
+    <div v-if="chat.messages.length" class="session-row">
       <button class="new-chat" type="button" @click="chat.newChat">
         New chat
       </button>
       <div class="mascot-mark" aria-label="小八">
-        <img src="/icons/logo.png" alt="" width="52" height="52">
+        <MynaBird :state="birdState" :size="44" />
       </div>
       <span class="mascot-name">小八</span>
     </div>
@@ -129,6 +205,9 @@ function handlePromptError(error: { code: string, message: string }) {
           :key="message.id"
           :from="message.role"
         >
+          <span v-if="message.role === 'assistant'" class="message-bird">
+            <MynaBird state="idle" :size="20" still />
+          </span>
           <MessageContent>
             <MessageResponse :content="message.text" />
             <div v-if="message.toolCalls?.length" class="tool-list">
@@ -147,9 +226,44 @@ function handlePromptError(error: { code: string, message: string }) {
       <ConversationScrollButton />
     </Conversation>
 
-    <main v-else class="empty-stage" />
+    <main v-else class="empty-stage">
+      <div class="stage-scene">
+        <div class="stage-bird">
+          <MynaBird :state="birdState" :size="92" />
+          <svg v-if="chat.connected" class="stage-branch" viewBox="0 0 120 14" aria-hidden="true">
+            <path
+              class="branch-ink" d="M5 8 C 32 3, 88 13, 115 6" fill="none" stroke-width="2.4"
+              stroke-linecap="round"
+            />
+            <path class="branch-leaf" d="M86 5 C 90 -1, 98 0, 96 6 C 92 8, 87 8, 86 5 Z" />
+          </svg>
+          <span v-if="!chat.connected" class="flight-line fl1" />
+          <span v-if="!chat.connected" class="flight-line fl2" />
+          <span v-if="!chat.connected" class="flight-line fl3" />
+        </div>
+        <template v-if="chat.connected">
+          <h3 class="stage-title">
+            Reading together starts anywhere.
+          </h3>
+          <p class="stage-hint">
+            {{ hintText }}<span class="hint-caret" />
+          </p>
+        </template>
+        <template v-else>
+          <h3 class="stage-title">
+            小八 is reaching your browser
+          </h3>
+          <p class="stage-hint static">
+            Make sure the local hub is running — it perches on ws://127.0.0.1:9010
+          </p>
+        </template>
+      </div>
+    </main>
 
     <footer class="bottom-dock">
+      <div class="composer-perch" :class="{ active: chat.connected && chat.streaming }" aria-hidden="true">
+        <MynaBird state="thinking" :size="24" />
+      </div>
       <button
         v-if="chat.currentTab"
         class="tab-context-card"
@@ -185,6 +299,17 @@ function handlePromptError(error: { code: string, message: string }) {
             :disabled="!chat.connected"
           />
           <InputGroupAddon align="inline-end" class="composer-end">
+            <button
+              v-if="composerLong || composerExpanded"
+              class="composer-icon composer-expand"
+              type="button"
+              :aria-label="composerExpanded ? 'Collapse editor' : 'Expand editor'"
+              :aria-pressed="composerExpanded"
+              @click="toggleComposerExpanded"
+            >
+              <Minimize2Icon v-if="composerExpanded" :size="15" />
+              <Maximize2Icon v-else :size="15" />
+            </button>
             <PromptInputSpeechButton class="composer-icon" />
             <PromptInputSubmit
               :class="['submit-button', chat.streaming ? 'streaming' : 'idle']"
