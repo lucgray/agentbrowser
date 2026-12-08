@@ -156,7 +156,7 @@
         sum.appendChild(s);
       }
     } else if (summaryState === 'error') {
-      sum.appendChild(h('p', '', summaryError || '摘要生成失败'));
+      sum.appendChild(h('p', '', summaryError || globalThis.MynaI18n.t('page.summaryFailed')));
     } else if (summaryText) {
       // minimal markdown: ## / ### headings, - bullets, *em/strong* kept plain
       var lines = String(summaryText).split('\n');
@@ -176,7 +176,7 @@
       }
       if (!sum.children.length) sum.appendChild(h('p', '', summaryText));
     } else {
-      sum.appendChild(h('p', '', '正在生成摘要…'));
+      sum.appendChild(h('p', '', globalThis.MynaI18n.t('page.summaryGenerating')));
     }
     bodyEl.appendChild(sum);
   }
@@ -205,8 +205,8 @@
     else { // vocab placeholder
       bodyEl.textContent = '';
       var v = h('div', 'sum');
-      v.appendChild(h('h3', '', '生词本'));
-      v.appendChild(h('p', '', '双击逐句单词弹生词卡，存入后在这里管理（下一版接入）。'));
+      v.appendChild(h('h3', '', globalThis.MynaI18n.t('page.vocabTitle')));
+      v.appendChild(h('p', '', globalThis.MynaI18n.t('page.vocabHint')));
       bodyEl.appendChild(v);
     }
   }
@@ -231,7 +231,7 @@
     root = h('div'); root.id = SID;
     var head = h('div', 'head');
     var tabs = h('div', 'tabs');
-    [['ts', '逐句'], ['sum', 'AI 摘要'], ['vb', '生词本']].forEach(function (t) {
+    [['ts', globalThis.MynaI18n.t('media.learnCues')], ['sum', globalThis.MynaI18n.t('media.learnSummary')], ['vb', globalThis.MynaI18n.t('page.vocabTitle')]].forEach(function (t) {
       var b = h('button', t[0] === 'ts' ? 'on' : '', t[1]);
       b.dataset.t = t[0];
       b.onclick = function () { renderTab(t[0]); };
@@ -244,7 +244,7 @@
     var tools = h('div', 'tools');
     var srtB = h('button', '', '⬇ SRT');
     srtB.onclick = exportSrt;
-    var folB = h('button', '', '⌖ 跟随');
+    var folB = h('button', '', '⌖ ' + globalThis.MynaI18n.t('media.learnFollow'));
     folB.onclick = function () {
       follow = !follow;
       folB.style.color = follow ? 'var(--ac-accent-pressed)' : 'var(--ac-text-secondary)';

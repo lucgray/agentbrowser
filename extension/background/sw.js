@@ -19,6 +19,7 @@ import * as subtitle from './subtitle.js';
 import * as direct from './direct.js';
 import * as tabops from './tabops.js';
 import { BRAND } from '../brand.js';
+import '../content/i18n.js';
 
 const DEFAULT_HUB_URL = 'ws://127.0.0.1:9010';
 // HTTP origin of the same hub server — media files finished by yt-dlp are
@@ -126,15 +127,15 @@ const TOOLBAR_MENU_PARENT = 'sel-toolbar-slots';
 // pluginToolbar map; content side renders only enabled actions — ASK included,
 // nothing on the bar is mandatory.
 const TOOLBAR_SLOTS = [
-  ['core:ask', '问 AI'],
-  ['core:translate', '翻译'],
-  ['core:copy', '复制'],
-  ['core:speak', '朗读'],
-  ['core:dict', '词典'],
-  ['core:parse', '长难句'],
-  ['notes:hl', '🖌 高亮 (notes)'],
-  ['notes:annotate', '📝 批注 (notes)'],
-  ['notes:color', '🎨 高亮色 (notes)'],
+  ['core:ask', globalThis.MynaI18n.t('sw.menuAsk')],
+  ['core:translate', globalThis.MynaI18n.t('sw.menuTranslate')],
+  ['core:copy', globalThis.MynaI18n.t('sw.menuCopy')],
+  ['core:speak', globalThis.MynaI18n.t('sw.menuSpeak')],
+  ['core:dict', globalThis.MynaI18n.t('sw.menuDict')],
+  ['core:parse', globalThis.MynaI18n.t('sw.menuParse')],
+  ['notes:hl', globalThis.MynaI18n.t('sw.menuHighlight')],
+  ['notes:annotate', globalThis.MynaI18n.t('sw.menuAnnotate')],
+  ['notes:color', globalThis.MynaI18n.t('sw.menuHighlightColor')],
 ];
 const rightClickContexts = new Map(); // tabId -> {selection, timestamp}
 
@@ -171,7 +172,7 @@ function registerContextMenu() {
   chrome.contextMenus.create(
     {
       id: NOTES_MENU_ID,
-      title: `笔记侧边栏 ${BRAND.productName}`,
+      title: globalThis.MynaI18n.t('sw.menuSidebar', { product: BRAND.productName }),
       contexts: ['all'],
     },
     () => void chrome.runtime.lastError
@@ -198,7 +199,7 @@ function registerContextMenu() {
   chrome.contextMenus.create(
     {
       id: TOOLBAR_MENU_PARENT,
-      title: '划词条显示',
+      title: globalThis.MynaI18n.t('sw.selectionPopover'),
       contexts: ['all'],
     },
     () => void chrome.runtime.lastError
@@ -812,6 +813,15 @@ chrome.storage.onChanged.addListener((changes, area) => {
       console.warn('[agentbrowser] hub reconnect failed', err);
     });
   }
+  // Language choice follows the user across surfaces: the hub serves it in
+  // admin state so the console renders in the same language as the panel.
+  if (area === 'local' && changes.uiLanguage && hubConnected) {
+    sendToOffscreen({
+      target: 'offscreen',
+      cmd: 'send',
+      payload: { type: 'ui_language', lang: changes.uiLanguage.newValue || 'auto' },
+    });
+  }
   // Direct-mode toggle: flip the reported status + capabilities live.
   if (area === 'local' && changes.abDirect) {
     direct.config().then((cfg) => {
@@ -1142,10 +1152,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       for (const done of hubConnectWaiters) done();
       hubConnectWaiters.clear();
       browserIdentity().then((browser) => {
-        sendToOffscreen({
-          target: 'offscreen',
-          cmd: 'send',
-          payload: { type: 'hello', role: 'extension', version: '1.0.0', browser },
+        chrome.storage.local.get({ uiLanguage: 'auto' }, (res) => {
+          sendToOffscreen({
+            target: 'offscreen',
+            cmd: 'send',
+            payload: { type: 'hello', role: 'extension', version: '1.0.0', browser, uiLanguage: res?.uiLanguage || 'auto' },
+          });
         });
       });
     }

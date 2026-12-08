@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, shallowRef } from 'vue';
 import { browser } from 'wxt/browser';
+import { t } from '../../shared/i18n';
 import { AtSign, BookOpen, Captions, Download, MessageSquareText, X } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import { MessageResponse } from '@/components/ai-elements/message';
@@ -22,7 +23,7 @@ const CONTROL_BARS = [
       // player skin ships, and its aria-label survives the React redraws
       // that reshuffle wrapper divs — far more durable than counting
       // parentElement hops off an svg.
-      const full = box.querySelector("button[aria-label*='ullscreen'], button[aria-label*='全屏']");
+      const full = box.querySelector("button[aria-label*='ullscreen'], button[aria-label*='\u5168\u5c4f']");
       if (full && full.parentElement) return full.parentElement as HTMLElement;
       // Older skin: fall back to the row containing the time display.
       const time = box.querySelector("[data-testid='videoTimeDisplay'], time");
@@ -229,7 +230,22 @@ function mountControlIcon(video: HTMLVideoElement) {
   b.type = 'button';
   b.className = 'myna-media-cb';
   b.title = 'Myna';
-  b.textContent = '@';
+  // Static miniature of the panel mascot, inverted for dark player chrome:
+  // white body, soft wing, warm beak, single dark pupil (the eye ring is
+  // noise at control-bar size). Hex literals are banned in UI sources, so
+  // every color here is rgb()/a keyword.
+  b.innerHTML = [
+    '<svg width="17" height="17" viewBox="0 0 64 64" aria-hidden="true" style="flex:0 0 auto">',
+    '<path d="M15 40 L4 48 L13.5 47 Z" fill="white"/>',
+    '<path d="M17 44 L7 54 L16.5 51 Z" fill="white"/>',
+    '<path d="M29 16 C40 16 49 25 49 36 C49 47 40 54 29 54 C19 54 11 47 11 37 C11 26 19 16 29 16 Z" fill="white"/>',
+    '<path d="M23 29 L37 35 L30 39 L36 46 L20 38 L25 35 Z" fill="rgba(255,255,255,0.68)"/>',
+    '<circle cx="41" cy="23" r="10.5" fill="white"/>',
+    '<path d="M50.5 25.5 L59 28.5 L50.5 31 Z" fill="rgb(255,176,32)"/>',
+    '<circle cx="44" cy="21.5" r="2" fill="rgb(28,34,31)"/>',
+    '</svg>',
+    `<span style="line-height:1">${t('media.askShort')}</span>`,
+  ].join('');
   // Full UA-reset: without clearing background/border/padding the button
   // renders as the browser's default white box next to the player's native
   // controls. Player control bars are universally white-icon-on-dark.
@@ -242,14 +258,17 @@ function mountControlIcon(video: HTMLVideoElement) {
   b.style.margin = '0';
   b.style.cursor = 'pointer';
   b.style.color = 'white';
-  b.style.fontSize = '19px';
+  b.style.fontSize = '12px';
   b.style.fontWeight = '700';
   b.style.lineHeight = '1';
   b.style.fontFamily = 'system-ui, sans-serif';
   b.style.textShadow = '0 1px 3px rgba(0,0,0,0.7)';
-  b.style.opacity = '0.92';
-  b.style.width = '36px';
-  b.style.height = '36px';
+  b.style.opacity = '0.94';
+  b.style.height = '28px';
+  b.style.padding = '0 9px 0 6px';
+  b.style.gap = '4px';
+  b.style.borderRadius = '999px';
+  b.style.background = 'rgba(255,255,255,0.14)';
   b.style.flex = '0 0 auto';
   b.style.alignSelf = 'center';
   b.addEventListener('mousedown', (e) => e.preventDefault());
@@ -339,7 +358,7 @@ function downloadVideo(anchor: DOMRect) {
   menuBusy.download = true;
   onDownload((ok, detail) => {
     menuBusy.download = false;
-    showToast(anchor, ok ? `已下载: ${detail}` : detail, !ok);
+    showToast(anchor, ok ? t('media.downloaded', { name: detail }) : detail, !ok);
     setTimeout(closeMenu, 1600);
   });
 }
@@ -350,7 +369,7 @@ function fetchSubs(kind: string, anchor: DOMRect | { left: number; top: number }
   serviceCall('media', 'subtitleFetch', { kind }).then((res: AnyObj) => {
     menuBusy[key] = false;
     const ok = !!res?.success;
-    showToast(anchor, ok ? `已保存: ${res.name || 'saved'}` : String(res?.error || 'fetch failed'), !ok);
+    showToast(anchor, ok ? t('media.saved', { name: res.name || 'saved' }) : String(res?.error || t('media.fetchFailed')), !ok);
     if (menuOpen.value) setTimeout(closeMenu, 1600);
   }).catch((err: unknown) => {
     menuBusy[key] = false;
@@ -389,7 +408,7 @@ async function loadCues() {
   const res = await learnAsk('cues');
   learnLoading.value = false;
   if (!res?.success || !res.cues?.length) {
-    learnError.value = `没有可用字幕${res?.error ? `：${res.error}` : ''}`;
+    learnError.value = t('media.learnNoSubs') + (res?.error ? `：${res.error}` : '');
     return;
   }
   learnCues.value = res.cues.map((c: AnyObj) => ({ start: Number(c.start) || 0, text: String(c.text || ''), tr: '' }));
@@ -418,11 +437,11 @@ function seekCue(start: number) {
 function runGeneration(kind: 'summary' | 'danmaku') {
   if (generation.running) return;
   generation.kind = kind;
-  generation.text = '生成中…';
+  generation.text = t('media.generating');
   generation.running = true;
   learnAsk(kind).then((res: AnyObj) => {
     if (!res?.success) {
-      generation.text = `生成失败：${res?.error || '未知错误'}`;
+      generation.text = t('media.generateFailed', { error: res?.error || t('media.errorUnknown') });
       generation.running = false;
     }
   });
@@ -502,9 +521,9 @@ function runtimeMessage(msg: AnyObj, _sender: AnyObj, sendResponse: (v: AnyObj) 
   if (msg.cmd === 'learn_event') {
     const ev = msg.event || {};
     if (generation.running) {
-      if (ev.kind === 'token' && ev.text) generation.text = generation.text === '生成中…' ? String(ev.text) : generation.text + String(ev.text);
+      if (ev.kind === 'token' && ev.text) generation.text = generation.text === t('media.generating') ? String(ev.text) : generation.text + String(ev.text);
       if (ev.kind === 'error') {
-        generation.text += `\n\n生成出错：${ev.message || 'error'}`;
+        generation.text += `\n\n${t('media.generateError', { error: ev.message || 'error' })}`;
         generation.running = false;
       }
       if (ev.kind === 'done') generation.running = false;
@@ -562,7 +581,7 @@ onUnmounted(() => {
       @mouseleave="scheduleHide"
     >
       <Button type="button" size="sm" class="h-8 rounded-full px-3 text-xs shadow-lg" @mousedown.prevent @click.prevent.stop="toggleMenu(chipRect())">
-        <AtSign :size="14" /><span>引用</span>
+        <AtSign :size="14" /><span>{{ t('media.askShort') }}</span>
       </Button>
     </div>
 
@@ -575,21 +594,21 @@ onUnmounted(() => {
       @mouseenter="clearHideTimer"
       @mouseleave="scheduleHide"
     >
-      <div class="myna-menu-label">媒体操作</div>
+      <div class="myna-menu-label">{{ t('media.operations') }}</div>
       <Button type="button" variant="ghost" size="sm" class="myna-menu-item" @click="onAsk">
-        <AtSign :size="14" /><span>引用到 Myna</span>
+        <AtSign :size="14" /><span>{{ t('media.ask') }}</span>
       </Button>
       <Button v-if="hoverKind==='video' && hasSubtitleSite" type="button" variant="ghost" size="sm" class="myna-menu-item" @click="openLearn">
-        <BookOpen :size="14" /><span>学习弹窗</span>
+        <BookOpen :size="14" /><span>{{ t('media.learn') }}</span>
       </Button>
       <Button v-if="hoverKind==='video' && hasSubtitleSite" type="button" variant="ghost" size="sm" class="myna-menu-item" :disabled="menuBusy.subs" @click="fetchSubs('subs',{left:menuPos.left,top:menuPos.top})">
-        <Captions :size="14" /><span>{{ menuBusy.subs?'获取中…':'获取字幕' }}</span>
+        <Captions :size="14" /><span>{{ menuBusy.subs ? t('media.subsFetching') : t('media.subsFetch') }}</span>
       </Button>
       <Button v-if="hoverKind==='video' && hasDanmaku" type="button" variant="ghost" size="sm" class="myna-menu-item" :disabled="menuBusy.danmaku" @click="fetchSubs('danmaku',{left:menuPos.left,top:menuPos.top})">
-        <MessageSquareText :size="14" /><span>{{ menuBusy.danmaku?'获取中…':'获取弹幕' }}</span>
+        <MessageSquareText :size="14" /><span>{{ menuBusy.danmaku ? t('media.subsFetching') : t('media.danmakuFetch') }}</span>
       </Button>
       <Button v-if="hoverKind==='video'" type="button" variant="ghost" size="sm" class="myna-menu-item" :disabled="menuBusy.download" @click="downloadVideo(menuAnchorRect())">
-        <Download :size="14" /><span>{{ menuBusy.download?'下载中…':'下载视频' }}</span>
+        <Download :size="14" /><span>{{ menuBusy.download ? t('media.downloading') : t('media.download') }}</span>
       </Button>
     </div>
 
@@ -606,20 +625,20 @@ onUnmounted(() => {
     <aside v-if="learnOpen" id="agentbrowser-learn" class="myna-learn" :data-abtheme="floatTheme">
       <div class="myna-card-header">
         <div class="myna-learn-tabs">
-          <Button type="button" :variant="learnTabKey==='cues'?'secondary':'ghost'" size="xs" @click="learnTabKey='cues'">逐句</Button>
-          <Button type="button" :variant="learnTabKey==='summary'?'secondary':'ghost'" size="xs" @click="learnTabKey='summary'">AI 摘要</Button>
-          <Button v-if="hasDanmaku" type="button" :variant="learnTabKey==='danmaku'?'secondary':'ghost'" size="xs" @click="learnTabKey='danmaku'">弹幕热议</Button>
+          <Button type="button" :variant="learnTabKey==='cues'?'secondary':'ghost'" size="xs" @click="learnTabKey='cues'">{{ t('media.learnCues') }}</Button>
+          <Button type="button" :variant="learnTabKey==='summary'?'secondary':'ghost'" size="xs" @click="learnTabKey='summary'">{{ t('media.learnSummary') }}</Button>
+          <Button v-if="hasDanmaku" type="button" :variant="learnTabKey==='danmaku'?'secondary':'ghost'" size="xs" @click="learnTabKey='danmaku'">{{ t('media.learnDanmaku') }}</Button>
         </div>
-        <Button type="button" variant="ghost" size="icon-xs" title="关闭" @click="closeLearn"><X :size="14" /></Button>
+        <Button type="button" variant="ghost" size="icon-xs" :title="t('media.close')" @click="closeLearn"><X :size="14" /></Button>
       </div>
       <div class="myna-learn-tools">
-        <Button type="button" variant="outline" size="xs" :disabled="menuBusy.subs" title="导出字幕文件" @click="fetchSubs('subs',{left:menuPos.left,top:menuPos.top})">SRT</Button>
-        <Button type="button" :variant="learnFollow?'secondary':'outline'" size="xs" title="跟随播放头滚动" @click="learnFollow=!learnFollow">跟随</Button>
+        <Button type="button" variant="outline" size="xs" :disabled="menuBusy.subs" :title="t('media.learnExportTitle')" @click="fetchSubs('subs',{left:menuPos.left,top:menuPos.top})">SRT</Button>
+        <Button type="button" :variant="learnFollow?'secondary':'outline'" size="xs" :title="t('media.learnFollowTitle')" @click="learnFollow=!learnFollow">{{ t('media.learnFollow') }}</Button>
         <span class="myna-learn-live" :class="{ 'is-live': learnLive }"><i />LIVE</span>
       </div>
       <div class="myna-learn-body">
         <div v-if="learnTabKey==='cues'" class="myna-learn-pane">
-          <div v-if="learnLoading" class="myna-learn-note">读取字幕…</div>
+          <div v-if="learnLoading" class="myna-learn-note">{{ t('media.learnLoading') }}</div>
           <div v-else-if="learnError" class="myna-learn-note">{{ learnError }}</div>
           <template v-else>
             <button v-for="(cue,i) in learnCues" :key="i" type="button" class="myna-learn-cue" :class="{'is-now':i===nowIndex}" @click="seekCue(cue.start)">
@@ -631,13 +650,13 @@ onUnmounted(() => {
         <div v-else-if="learnTabKey==='summary'" class="myna-learn-pane myna-ai-pane">
           <MessageResponse v-if="generation.kind==='summary'" :content="generation.text" />
           <Button type="button" variant="secondary" size="sm" :disabled="generation.running&&generation.kind==='summary'" @click="runGeneration('summary')">
-            {{ generation.running&&generation.kind==='summary' ? '生成中…' : '生成汇总' }}
+            {{ generation.running && generation.kind === 'summary' ? t('media.generating') : t('media.generateSummary') }}
           </Button>
         </div>
         <div v-else class="myna-learn-pane myna-ai-pane">
           <MessageResponse v-if="generation.kind==='danmaku'" :content="generation.text" />
           <Button type="button" variant="secondary" size="sm" :disabled="generation.running&&generation.kind==='danmaku'" @click="runGeneration('danmaku')">
-            {{ generation.running&&generation.kind==='danmaku' ? '生成中…' : '生成热议分析' }}
+            {{ generation.running && generation.kind === 'danmaku' ? t('media.generating') : t('media.generateDanmaku') }}
           </Button>
         </div>
       </div>

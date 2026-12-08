@@ -339,7 +339,7 @@
       if (!body) {
         body = document.createElement('div');
         body.className = 'ab-t-body';
-        body.innerHTML = '<span class="ab-t-tag">译</span><span class="ab-t-text"></span>';
+        body.innerHTML = '<span class="ab-t-tag">' + globalThis.MynaI18n.t('page.transTag') + '</span><span class="ab-t-text"></span>';
         host.appendChild(body);
       }
       var t = body.querySelector('.ab-t-text');
@@ -391,7 +391,7 @@
     floatBtn = document.createElement('button');
     floatBtn.className = 'ab-para-btn';
     floatBtn.setAttribute(UI_ATTR, '');
-    floatBtn.textContent = '译';
+    floatBtn.textContent = globalThis.MynaI18n.t('page.transTag');
     floatBtn.addEventListener('click', function (e) {
       e.stopPropagation();
       e.preventDefault();
@@ -417,7 +417,7 @@
         var tid = Number(el.getAttribute(TID_ATTR));
         var rec = paragraphs.get(tid);
         var done = rec && rec.state === 'done';
-        b.textContent = done ? '原' : '译';
+        b.textContent = globalThis.MynaI18n.t(done ? 'page.transOrig' : 'page.transTag');
         b.classList.toggle('ab-on', !!done);
       } else {
         b.style.display = 'none';
@@ -439,7 +439,7 @@
       rec.el.classList.remove('ab-t-mode-dim', 'ab-t-mode-replace', 'ab-src');
       rec.state = 'pending';
       stats.done--;
-      if (btn && hoveredPara === rec.el) { btn.textContent = '译'; btn.classList.remove('ab-on'); }
+      if (btn && hoveredPara === rec.el) { btn.textContent = globalThis.MynaI18n.t('page.transTag'); btn.classList.remove('ab-on'); }
       reportProgress();
       return;
     }

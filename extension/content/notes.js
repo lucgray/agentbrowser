@@ -19,6 +19,7 @@
   if (window.top !== window) return; // main frame only — one sidebar per page
 
   const TAG = "[agentbrowser]";
+  const t = (key, vars) => (globalThis.MynaI18n ? globalThis.MynaI18n.t(key, vars) : key);
   const HOST_ID = "agentbrowser-notes";
   const HANDLE_KEY = "notesEdgeHandle"; // chrome.storage.local, default false
   const SIDE_KEY = "notesSide"; // 'left'|'right', default right
@@ -29,7 +30,7 @@
     yellow: "#ffdb3c", green: "#8ce99a", blue: "#74c0fc",
     pink: "#faa2c1", purple: "#b197fc",
   };
-  const COLOR_NAMES = { yellow: "黄", green: "绿", blue: "蓝", pink: "粉", purple: "紫" };
+  const COLOR_NAMES = { yellow: t('notes.colorYellow'), green: t('notes.colorGreen'), blue: t('notes.colorBlue'), pink: t('notes.colorPink'), purple: t('notes.colorPurple') };
 
   function logWarn(...a) {
     console.warn(TAG, ...a);
@@ -114,7 +115,7 @@
     dirty = false;
     const n = editingTarget();
     if (!n) return;
-    setStatus("保存中…");
+    setStatus(t('notes.saving'));
     const args = {
       title: n.title, url: n.url, domain: n.domain, tags: n.tags, content: n.content,
     };
@@ -122,7 +123,7 @@
     if (n.markId) args.markId = n.markId;
     const r = await noteOp("save", args);
     if (r.__error || (r && r.error)) {
-      setStatus("保存失败: " + (r.__error || r.error));
+      setStatus(t('notes.saveFailed') + (r.__error || r.error));
       dirty = true;
       return;
     }
@@ -133,7 +134,7 @@
     } else {
       pageNote = saved;
     }
-    setStatus("已保存");
+    setStatus(t('notes.saved'));
     renderHead();
   }
 
@@ -145,7 +146,7 @@
 
   function scheduleSave() {
     dirty = true;
-    setStatus("编辑中…");
+    setStatus(t('notes.editing'));
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       if (dirty) persist().catch((e) => logWarn("autosave failed", e));
@@ -294,7 +295,7 @@
       span.dataset.mid = mark.id;
       span.dataset.c = mark.color || "yellow";
       span.dataset.noted = markNotes.has(mark.id) || mark.noted ? "1" : "";
-      span.title = "高亮 · 点击查看批注";
+      span.title = t('notes.highlightView');
       mid.parentNode.insertBefore(span, mid);
       span.appendChild(mid);
     }
@@ -364,7 +365,7 @@
       url: meta.url, text, anchor, color: COLORS[opts.color] ? opts.color : curColor,
     });
     if (r.__error || (r && r.error)) {
-      toast("高亮失败: " + (r.__error || r.error));
+      toast(t('notes.highlightFailed') + (r.__error || r.error));
       return;
     }
     const m = r.mark;
@@ -379,7 +380,7 @@
       showSidebar();
       openEditor("mark", m.id);
     } else {
-      toast(`已高亮（${COLOR_NAMES[m.color] || m.color}）`);
+      toast(t('notes.highlightedIn', { color: COLOR_NAMES[m.color] || m.color }));
     }
     renderList();
     renderHead();
@@ -412,18 +413,18 @@
   async function exportConversation() {
     const md = exportChatDom();
     if (!md) {
-      toast("未找到对话内容");
+      toast(t('notes.chatContentMissing'));
       return;
     }
     if (!pageNote) await openPageNote();
     if (!pageNote.id) await persist();
     if (!pageNote.id) return;
-    const r = await noteOp("append", { id: pageNote.id, text: `## 对话导出（${pageMeta().title}）\n\n` + md });
+    const r = await noteOp("append", { id: pageNote.id, text: t('notes.chatExportTitle', { title: pageMeta().title }) + md });
     if (r.__error) toast(r.__error);
     else {
       pageNote = r.note;
       render();
-      toast("对话已存入本页笔记");
+      toast(t('notes.chatSaved'));
     }
   }
 
@@ -463,19 +464,19 @@
     // headbar: 📝 | 保存 | 管理页 | ⚙导出 | ⇋ | …grow… | 关闭(far right)
     const head = el("div", "abn-head");
     const logo = el("span", "abn-logo", "📝");
-    const saveBtn = el("button", "abn-hbtn", "保存");
+    const saveBtn = el("button", "abn-hbtn", t('notes.save'));
     saveBtn.addEventListener("click", () => persist());
-    const lib = el("button", "abn-hbtn", "文档库");
+    const lib = el("button", "abn-hbtn", t('notes.library'));
     lib.addEventListener("click", () => window.open("http://127.0.0.1:9010/admin#notes", "_blank"));
     const flip = el("button", "abn-hbtn", "⇋");
-    flip.title = "换到另一侧";
+    flip.title = t('notes.switchSide');
     flip.addEventListener("click", () => {
       const next = side === "left" ? "right" : "left";
       localSet(SIDE_KEY, next);
       wrap.className = "abn-wrap " + (next === "left" ? "abn-left" : "abn-right");
     });
     const grow = el("span", "abn-grow");
-    const close = el("button", "abn-hbtn", "关闭");
+    const close = el("button", "abn-hbtn", t('notes.close'));
     close.addEventListener("click", hideSidebar);
     head.append(logo, saveBtn, lib, flip, grow, close);
 
@@ -490,12 +491,12 @@
     iMeta.append(iTags, iCount);
     info.append(iTitle, iUrl, iMeta);
 
-    body.append(info, el("div", "abn-sec", "本页笔记"));
+    body.append(info, el("div", "abn-sec", t('notes.pageNotes')));
     const pageCard = el("div", "abn-pnote");
     pageCard.addEventListener("click", () => openEditor("page", null));
     body.appendChild(pageCard);
 
-    const msec = el("div", "abn-sec", "高亮 ");
+    const msec = el("div", "abn-sec", t('notes.highlightSpace'));
     const mCount = el("span", "");
     msec.appendChild(mCount);
     body.appendChild(msec);
@@ -508,9 +509,9 @@
     const edBack = el("button", "abn-ibtn", "←");
     edBack.addEventListener("click", closeEditor);
     const edFor = el("span", "abn-ed-for");
-    const edUnmark = el("button", "abn-hbtn abn-danger", "取消高亮");
+    const edUnmark = el("button", "abn-hbtn abn-danger", t('notes.removeHighlight'));
     edUnmark.addEventListener("click", removeMark);
-    const edDel = el("button", "abn-hbtn abn-danger", "删批注");
+    const edDel = el("button", "abn-hbtn abn-danger", t('notes.noteDelete'));
     edDel.addEventListener("click", deleteAnnotation);
     const edGrow = el("span", "abn-grow");
     const edStatus = el("span", "abn-status", "");
@@ -519,7 +520,7 @@
     const edQuote = el("div", "abn-ed-quote");
     const edColors = el("div", "abn-ed-colors");
     const edTitle = el("input", "abn-ed-title");
-    edTitle.placeholder = "批注标题";
+    edTitle.placeholder = t('notes.noteTitle');
     edTitle.addEventListener("input", () => {
       const n = editingTarget();
       if (n) {
@@ -528,7 +529,7 @@
       }
     });
     const edTags = el("input", "abn-ed-tags");
-    edTags.placeholder = "标签（逗号分隔）";
+    edTags.placeholder = t('notes.tagsPlaceholder');
     edTags.addEventListener("change", () => {
       const n = editingTarget();
       if (n) {
@@ -537,7 +538,7 @@
       }
     });
     const edTa = el("textarea", "abn-ed-ta");
-    edTa.placeholder = "写批注（markdown，Ctrl+V 直接粘贴图片）…";
+    edTa.placeholder = t('notes.notePlaceholder');
     edTa.addEventListener("input", () => {
       const n = editingTarget();
       if (n) {
@@ -569,7 +570,7 @@
                 scheduleSave();
               }
             } else {
-              toast("图片上传失败: " + (r.__error || "unknown"));
+              toast(t('notes.imageUploadFailed') + (r.__error || 'unknown'));
             }
           };
           rd.readAsDataURL(f);
@@ -580,15 +581,15 @@
     const edPrev = el("div", "abn-preview");
     edPrev.style.display = "none";
     const edFoot = el("div", "abn-ed-foot");
-    const prevBtn = el("button", "abn-btn", "预览");
+    const prevBtn = el("button", "abn-btn", t('notes.preview'));
     prevBtn.addEventListener("click", () => {
       const show = edPrev.style.display === "none";
       edPrev.style.display = show ? "block" : "none";
       edTa.style.display = show ? "none" : "block";
-      prevBtn.textContent = show ? "编辑" : "预览";
+      prevBtn.textContent = t(show ? 'notes.edit' : 'notes.preview');
       if (show) renderPreview();
     });
-    const chatBtn = el("button", "abn-btn", "导出对话");
+    const chatBtn = el("button", "abn-btn", t('notes.exportChat'));
     chatBtn.style.display = /chatgpt\.com|openai\.com|claude\.ai|gemini\./.test(location.hostname) ? "" : "none";
     chatBtn.addEventListener("click", exportConversation);
     edFoot.append(prevBtn, chatBtn);
@@ -627,12 +628,12 @@
     els.iUrl.textContent = meta.url;
     els.iTags.textContent = pageNote && pageNote.tags && pageNote.tags.length
       ? pageNote.tags.map((t) => "#" + t).join(" ")
-      : "未标标签";
+      : t('notes.untagged');
     const noted = [...marks.keys()].filter((id) => {
       const n = markNotes.get(id);
       return n && String(n.content || "").trim();
     }).length;
-    els.iCount.textContent = `${marks.size} 个高亮 · ${noted} 条批注`;
+    els.iCount.textContent = t('notes.statsLine', { marks: marks.size, noted });
     els.mCount.textContent = marks.size ? String(marks.size) : "";
   }
 
@@ -642,13 +643,13 @@
     const pn = els.pageCard;
     pn.textContent = "";
     const t = el("div", "abn-pnote-t");
-    t.append(el("span", "", (pageNote && pageNote.title) || "本页笔记"), el("span", "abn-pnote-go", "›"));
+    t.append(el("span", "", (pageNote && pageNote.title) || t('notes.pageNotes')), el("span", "abn-pnote-go", "›"));
     pn.appendChild(t);
     const c = pageNote && String(pageNote.content || "").trim();
     pn.appendChild(
       c
         ? el("div", "abn-pnote-s", c.slice(0, 180))
-        : el("div", "abn-pnote-e", "整页笔记/摘要…（汇总下方高亮批注）")
+        : el("div", "abn-pnote-e", t('notes.pageSummaryPlaceholder'))
     );
   }
 
@@ -657,7 +658,7 @@
     if (!list) return;
     list.textContent = "";
     if (!marks.size) {
-      list.appendChild(el("div", "abn-empty", "还没有高亮——选中页面文字用 ⋯ 菜单里的 🖌/📝"));
+      list.appendChild(el("div", "abn-empty", t('notes.emptyHint')));
       return;
     }
     for (const m of marks.values()) {
@@ -668,11 +669,11 @@
       row.appendChild(
         mn && String(mn.content || "").trim()
           ? el("div", "abn-mn", String(mn.content).slice(0, 140))
-          : el("div", "abn-mn-none", "点击添加批注")
+          : el("div", "abn-mn-none", t('notes.clickToAnnotate'))
       );
       const foot = el("div", "abn-mfoot");
       foot.append(
-        el("span", "", mn ? "📝 已批注" : "○ 仅高亮"),
+        el("span", "", t(mn ? 'notes.annotated' : 'notes.highlightOnly')),
         el("span", "", new Date(m.ts).toLocaleTimeString())
       );
       row.appendChild(foot);
@@ -704,7 +705,7 @@
       }
       n = markNotes.get(markId);
     }
-    els.edFor.textContent = isPage ? "本页笔记" : "高亮批注";
+    els.edFor.textContent = t(isPage ? 'notes.pageNotes' : 'notes.highlightAnnotate');
     els.edQuote.classList.toggle("on", !isPage);
     if (!isPage) {
       const m = marks.get(markId);
@@ -730,7 +731,7 @@
   function renderEdColors(cur) {
     const box = els.edColors;
     box.textContent = "";
-    box.appendChild(el("span", "", "颜色"));
+    box.appendChild(el("span", "", t('notes.color')));
     if (cur == null) {
       box.style.display = "none";
       return;
@@ -749,7 +750,7 @@
         renderEdColors(c);
         renderList();
         const r = await noteOp("mark_update", { id: m.id, color: c });
-        if (r.__error) toast("改色失败: " + r.__error);
+        if (r.__error) toast(t('notes.recolorFailed') + r.__error);
       });
       box.appendChild(d);
     }
@@ -762,14 +763,14 @@
     if (n && n.id) {
       const r = await noteOp("delete", { id: n.id });
       if (r.__error) {
-        toast("删除失败: " + r.__error);
+        toast(t('notes.deleteFailed') + r.__error);
         return;
       }
     }
     markNotes.delete(mid);
     syncMarkDom(mid);
     closeEditor();
-    toast("已删批注（高亮保留）");
+    toast(t('notes.noteDeletedKept'));
   }
 
   async function removeMark() {
@@ -777,14 +778,14 @@
     const mid = editing.markId;
     const r = await noteOp("mark_remove", { id: mid });
     if (r.__error) {
-      toast("取消失败: " + r.__error);
+      toast(t('notes.cancelFailed') + r.__error);
       return;
     }
     unpaintMark(mid);
     marks.delete(mid);
     markNotes.delete(mid);
     closeEditor();
-    toast("已取消高亮");
+    toast(t('notes.highlightRemoved'));
   }
 
   // ---- minimal markdown (escaped-first, small subset) ------------------------
@@ -919,7 +920,7 @@
         handle.id = "agentbrowser-notes-handle";
         handle.className = "abn-handle";
         handle.textContent = "📝";
-        handle.title = "笔记侧边栏";
+        handle.title = t('notes.sidebar');
         handle.addEventListener("click", () => toggleSidebar());
       }
       if (!handle.isConnected) document.documentElement.appendChild(handle);
@@ -948,10 +949,10 @@
     const P = window.__abPlugins;
     if (!P || registered) return;
     P.setToolbarActions("notes", [
-      { plugin: "notes", id: "hl", icon: "🖌", label: "高亮", run: () => brushSelection(false) },
-      { plugin: "notes", id: "annotate", icon: "📝", label: "批注", run: () => brushSelection(true) },
+      { plugin: "notes", id: "hl", icon: "🖌", label: t('notes.highlight'), run: () => brushSelection(false) },
+      { plugin: "notes", id: "annotate", icon: "📝", label: t('notes.note'), run: () => brushSelection(true) },
       {
-        plugin: "notes", id: "color", kind: "palette", icon: "🎨", label: "高亮色 ",
+        plugin: "notes", id: "color", kind: "palette", icon: "🎨", label: t('notes.highlightColor'),
         colors: COLORS, get: () => curColor,
         run: (c) => {
           if (!COLORS[c]) return;

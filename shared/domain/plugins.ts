@@ -35,6 +35,7 @@ export interface PluginDescriptor {
   ui: Record<string, unknown>;
   category: string;
   capabilities: PluginCapabilityRefs;
+  zh?: { name?: string; description?: string; paletteNames?: Record<string, string> };
 }
 
 export type PluginActionKind =
@@ -98,6 +99,9 @@ export function normalizePlugins(value: unknown): PluginDescriptor[] {
         : {},
       category: typeof item.category === 'string' && item.category ? item.category : 'general',
       capabilities: normalizeCapabilityRefs(item.capabilities),
+      zh: item.zh && typeof item.zh === 'object' && !Array.isArray(item.zh)
+        ? item.zh as PluginDescriptor['zh']
+        : undefined,
     });
   }
   return out;

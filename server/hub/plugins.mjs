@@ -83,6 +83,7 @@ function scanDir(dir, out, builtin) {
         exposeTools: Array.isArray(m.exposeTools) ? m.exposeTools.map(String) : [],
         extraTools: Array.isArray(m.extraTools) ? m.extraTools : [],
         ui: m.ui && typeof m.ui === "object" ? m.ui : {},
+        zh: m.zh && typeof m.zh === "object" && !Array.isArray(m.zh) ? m.zh : undefined,
         category: typeof m.category === "string" && m.category ? m.category : "general",
         capabilities: {
           uses: capabilityList(m.capabilities && m.capabilities.uses, id, "uses"),
@@ -141,6 +142,7 @@ export function describePlugins(config) {
     builtin: p.builtin,
     tools: [...p.exposeTools, ...p.extraTools.map((t) => t && t.name).filter(Boolean)],
     ui: pluginUi(p, config),
+    zh: p.zh || undefined,
     category: p.category,
     capabilities: p.capabilities,
   }));

@@ -188,7 +188,7 @@
     const modeBtn = document.createElement("span");
     modeBtn.className = "mode";
     modeBtn.textContent = "strip";
-    modeBtn.title = "收起为边条";
+    modeBtn.title = globalThis.MynaI18n.t('margin.collapse');
     modeBtn.addEventListener("click", () => setMode("strip"));
     mh.append(t, countEl, modeBtn);
     box = document.createElement("div");

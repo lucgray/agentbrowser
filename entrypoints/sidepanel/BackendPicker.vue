@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useChatStore, type AdapterCapability } from '../../shared/stores/chat'
+import { t } from '../../shared/i18n'
 
 const chat = useChatStore()
 
@@ -133,7 +134,7 @@ onBeforeUnmount(() => {
       class="backend-picker-button"
       type="button"
       :aria-expanded="open"
-      aria-label="Choose backend"
+      :aria-label="t('backend.choose')"
       @click="toggle"
     >
       <span class="backend-picker-dot" :class="{ on: selected && isReady(selected) }" />
@@ -165,14 +166,14 @@ onBeforeUnmount(() => {
           class="backend-row backend-off-toggle"
           @click="showOff = !showOff"
         >
-          <span class="backend-row-label">{{ showOff ? 'Hide unavailable' : `${offAdapters.length} unavailable` }}</span>
+          <span class="backend-row-label">{{ showOff ? t('backend.hideUnavailable') : t('backend.unavailable', { count: offAdapters.length }) }}</span>
         </button>
         <div
           v-for="a in showOff ? offAdapters : []"
           :key="a.name"
           class="backend-row off"
           role="menuitem"
-          :title="a.detail || 'not ready'"
+          :title="a.detail || t('backend.notReady')"
           @mouseenter="menuAdapter = a.name || null"
           @click="pickAdapter(a)"
         >
@@ -195,7 +196,7 @@ onBeforeUnmount(() => {
           </button>
         </template>
         <div v-else class="backend-models-empty">
-          default model
+          {{ t('backend.defaultModel') }}
         </div>
       </div>
 
@@ -209,7 +210,7 @@ onBeforeUnmount(() => {
           + API key
         </button>
         <div v-else class="backend-key-form" @click.stop>
-          <select v-model="keyProvider" class="backend-key-select" aria-label="Provider">
+          <select v-model="keyProvider" class="backend-key-select" :aria-label="t('backend.provider')">
             <option v-for="a in unkeyedProviders" :key="a.provider || ''" :value="a.provider">
               {{ a.label || a.provider }}
             </option>
@@ -223,7 +224,7 @@ onBeforeUnmount(() => {
             @keydown.enter="saveKey"
           >
           <button type="button" class="backend-key-save" :disabled="!keyDraft.trim() || !keyProvider" @click="saveKey">
-            Save
+            {{ t('notes.save') }}
           </button>
         </div>
       </div>

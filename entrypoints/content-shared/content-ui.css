@@ -89,9 +89,20 @@
 .myna-learn[data-abtheme="ink"] {
   --popover: rgba(22, 29, 25, 0.94);
   --popover-foreground: #edf3ef;
+  --background: rgba(255, 255, 255, 0.07);
+  --foreground: #edf3ef;
+  --card: rgba(22, 29, 25, 0.94);
+  --card-foreground: #edf3ef;
   --secondary: rgba(255, 255, 255, 0.08);
   --secondary-foreground: #edf3ef;
+  --muted: rgba(255, 255, 255, 0.07);
+  --muted-foreground: rgba(237, 243, 239, 0.68);
+  --accent: rgba(255, 255, 255, 0.14);
+  --accent-foreground: #ffffff;
+  --destructive: #ff8078;
   --border: rgba(255, 255, 255, 0.13);
+  --input: rgba(255, 255, 255, 0.18);
+  --ring: rgba(255, 255, 255, 0.38);
   color: #edf3ef;
 }
 .myna-toolbar-shell[data-abtheme="paper"],

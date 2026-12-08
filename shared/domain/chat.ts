@@ -16,15 +16,28 @@ export interface ToolCallView {
   tool: string;
   label?: string;
   status: 'running' | 'done' | 'failed';
+  args?: unknown;
   summary?: string;
+  startedAt?: number;
+  endedAt?: number;
 }
+
+// A turn is one chronological sequence of steps: thinking segments and tool
+// calls interleave in the order the agent actually produced them. The flat
+// thinking/toolCalls mirrors above predate this and stay for compatibility;
+// steps is what the panel renders.
+export type TurnStep =
+  | { kind: 'thinking'; id: string; text: string; startedAt: number }
+  | ({ kind: 'tool' } & ToolCallView);
 
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant' | 'system';
   text: string;
   streaming?: boolean;
+  thinking?: string;
   toolCalls?: ToolCallView[];
+  steps?: TurnStep[];
 }
 
 export interface ChatState {
@@ -78,8 +91,27 @@ export function reduceChatEvent(state: ChatState, event: ChatEvent): ChatState {
       return updateActiveAssistant(state, (message) => ({ ...message, text: message.text + text }));
     }
     case 'thinking': {
-      const text = String(event.text ?? '').trim();
-      return text ? appendSystem(state, `thinking: ${text}`) : state;
+      // thinking belongs to the active assistant turn as structured data — the
+      // panel renders it as a collapsible reasoning element, never as raw
+      // 'thinking: …' message text (that leaked implementation detail shipped
+      // once; tests/repo/chat-domain guards the regression).
+      const text = String(event.text ?? '');
+      if (!text.trim()) return state;
+      if (!state.activeAssistantId) return appendSystem(state, text.trim());
+      return updateActiveAssistant(state, (message) => {
+        const steps = [...(message.steps ?? [])];
+        const last = steps[steps.length - 1];
+        if (last && last.kind === 'thinking') {
+          steps[steps.length - 1] = { ...last, text: last.text + text };
+        } else {
+          steps.push({ kind: 'thinking', id: crypto.randomUUID(), text, startedAt: Date.now() });
+        }
+        return {
+          ...message,
+          thinking: (message.thinking ?? '') + text,
+          steps,
+        };
+      });
     }
     case 'info': {
       const text = String(event.message ?? '').trim();
@@ -87,32 +119,40 @@ export function reduceChatEvent(state: ChatState, event: ChatEvent): ChatState {
     }
     case 'tool_use': {
       const tool = String(event.tool ?? 'tool');
-      return updateActiveAssistant(state, (message) => ({
-        ...message,
-        toolCalls: [
-          ...(message.toolCalls ?? []),
-          {
-            id: typeof event.id === 'string' ? event.id : undefined,
-            tool,
-            label: typeof event.label === 'string' ? event.label : undefined,
-            status: 'running',
-          },
-        ],
-      }));
+      return updateActiveAssistant(state, (message) => {
+        const call: ToolCallView = {
+          id: typeof event.id === 'string' ? event.id : undefined,
+          tool,
+          label: typeof event.label === 'string' ? event.label : undefined,
+          status: 'running',
+          args: event.args,
+          startedAt: Date.now(),
+        };
+        return {
+          ...message,
+          toolCalls: [...(message.toolCalls ?? []), call],
+          steps: [...(message.steps ?? []), { kind: 'tool', ...call }],
+        };
+      });
     }
     case 'tool_result': {
+      const applyResult = <T extends ToolCallView>(call: T): T => {
+        const idMatches = event.id && call.id === event.id;
+        const fallbackMatch = !event.id && call.status === 'running' && call.tool === event.tool;
+        if (!idMatches && !fallbackMatch) return call;
+        return {
+          ...call,
+          status: event.ok === false ? 'failed' : 'done',
+          summary: typeof event.summary === 'string' ? event.summary : undefined,
+          endedAt: Date.now(),
+        };
+      };
       return updateActiveAssistant(state, (message) => ({
         ...message,
-        toolCalls: (message.toolCalls ?? []).map((call) => {
-          const idMatches = event.id && call.id === event.id;
-          const fallbackMatch = !event.id && call.status === 'running' && call.tool === event.tool;
-          if (!idMatches && !fallbackMatch) return call;
-          return {
-            ...call,
-            status: event.ok === false ? 'failed' : 'done',
-            summary: typeof event.summary === 'string' ? event.summary : undefined,
-          };
-        }),
+        toolCalls: (message.toolCalls ?? []).map((call) => applyResult(call)),
+        steps: (message.steps ?? []).map((step) => (
+          step.kind === 'tool' ? { ...applyResult(step), kind: 'tool' } : step
+        )),
       }));
     }
     case 'error': {

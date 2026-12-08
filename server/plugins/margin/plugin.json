@@ -53,5 +53,17 @@
     "provides": [
       "service.margin.cards"
     ]
+  },
+  "zh": {
+    "name": "页边卡片宿主",
+    "description": "页面右缘的共享卡片表面。其他插件通过 'margin' 服务挂载流式回答卡片；page_reader 工具可隐藏非正文内容，进入有真实页边距的阅读模式。禁用 = 零 DOM。",
+    "paletteNames": {
+      "red": "红",
+      "yellow": "黄",
+      "blue": "蓝",
+      "green": "绿",
+      "pink": "粉",
+      "purple": "紫"
+    }
   }
 }
