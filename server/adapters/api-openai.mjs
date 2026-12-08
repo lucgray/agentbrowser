@@ -80,7 +80,7 @@ const fileConfig = loadOpenAiConfig();
 const MODELS = normalizeModels(fileConfig.openaiModels) || DEFAULT_MODELS;
 
 export const DESCRIPTOR = {
-  label: 'OpenAI-compatible API',
+  label: 'OpenAI',
   models: MODELS,
   defaultModel: MODELS[0].id,
   provider: 'openai'
@@ -150,8 +150,18 @@ function tokenLimitField(model) {
 
 export function createOpenAiApiSession(ctx = {}) {
   const config = ctx.config || {};
-  const model = ctx.model || config.model || DESCRIPTOR.defaultModel;
-  const baseUrl = resolveBaseUrl(config);
+  // Multi-provider: base.mjs injects ctx.providerPreset for every registry
+  // entry beyond openai itself. The preset pins the base URL and the keystore
+  // provider; everything else — the tool loop, SSE parsing, MCP merge — is
+  // shared verbatim across providers.
+  const preset = ctx.providerPreset && typeof ctx.providerPreset === 'object'
+    ? ctx.providerPreset
+    : null;
+  const keyProvider = preset ? preset.id : 'openai';
+  const keyLabel = preset ? preset.label || preset.id : 'OpenAI';
+  const model = ctx.model || config.model
+    || (preset && preset.models && preset.models[0] ? preset.models[0].id : DESCRIPTOR.defaultModel);
+  const baseUrl = preset ? preset.baseUrl : resolveBaseUrl(config);
   const tools = toOpenAiTools(ctx.tools || TOOLS);
   const systemPrompt = config.systemPromptExtra
     ? `${SYSTEM_PROMPT}\n\n${config.systemPromptExtra}`
@@ -417,10 +427,10 @@ export function createOpenAiApiSession(ctx = {}) {
     const startedAt = Date.now();
     const usage = { input: null, output: null };
 
-    const apiKey = readKey('openai');
+    const apiKey = readKey(keyProvider);
     if (!apiKey) {
       safeEmit({ kind: 'status', state: 'idle', label: 'no key' });
-      emitDone('no OpenAI API key configured — set one in the panel');
+      emitDone(`no ${keyLabel} API key configured — set one in the panel`);
       return;
     }
 

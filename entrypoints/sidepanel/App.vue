@@ -36,6 +36,7 @@ import { createChromeTabContextSource } from '../../shared/adapters/chrome-tab-c
 import { useChatStore } from '../../shared/stores/chat'
 import { usePluginStore } from '../../shared/stores/plugins'
 import MynaBird from './MynaBird.vue'
+import BackendPicker from './BackendPicker.vue'
 import PluginStore from './PluginStore.vue'
 
 const chat = useChatStore()
@@ -264,6 +265,7 @@ if (reduceMotion) {
       <div class="composer-perch" :class="{ active: chat.connected && chat.streaming }" aria-hidden="true">
         <MynaBird state="thinking" :size="24" />
       </div>
+      <BackendPicker />
       <button
         v-if="chat.currentTab"
         class="tab-context-card"

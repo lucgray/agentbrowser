@@ -47,7 +47,10 @@ const UPLOAD_ROOT = path.join(os.tmpdir(), "agentchat-uploads");
 // How long the hub waits for the adapter's own status event before injecting one.
 const STATUS_INJECT_MS = 300;
 
-const PROVIDERS = ["anthropic", "openai", "deepl"];
+// The provider list is registry-driven (adapters/providers.mjs via keystore):
+// adding a preset there automatically makes its key settable through the hub.
+// keystore.mjs has no dependency on this file, so the static import is safe.
+import { PROVIDERS } from "../adapters/keystore.mjs";
 
 let config = { adapter: "claude-agent-sdk", model: "claude-opus-5" };
 try {
@@ -1199,8 +1202,10 @@ function normalizeModels(models) {
 function normalizeDescriptor(name, descriptor) {
   const d = descriptor && typeof descriptor === "object" ? descriptor : {};
   const fb = FALLBACK_DESCRIPTORS[name] || {};
+  // Any non-empty string passes through: provider ids are registry-driven
+  // (adapters/providers.mjs) and validated by the keystore, not whitelisted here.
   const provider =
-    d.provider === "anthropic" || d.provider === "openai"
+    typeof d.provider === "string" && d.provider !== ""
       ? d.provider
       : d.provider === null && "provider" in d
         ? null

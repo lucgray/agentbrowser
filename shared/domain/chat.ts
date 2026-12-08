@@ -165,9 +165,12 @@ export function buildChatMessage(
   text: string,
   context?: ChatWireContext,
   attachments?: ChatWireAttachment[],
+  backend?: { adapter?: string | null, model?: string | null },
 ) {
   const message: Record<string, unknown> = { type: 'chat', chatId, text };
   if (context) message.context = context;
   if (attachments?.length) message.attachments = attachments;
+  if (backend?.adapter) message.adapter = backend.adapter;
+  if (backend?.model) message.model = backend.model;
   return message;
 }

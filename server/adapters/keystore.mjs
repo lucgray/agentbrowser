@@ -10,12 +10,20 @@
 // A missing file is not an error — it reads as "no keys configured".
 
 import { agentchatHome } from '../compat.mjs';
+import { PROVIDERS as PROVIDER_PRESETS } from './providers.mjs';
 import {
   mkdirSync, readFileSync, writeFileSync, renameSync, chmodSync, unlinkSync, existsSync
 } from 'node:fs';
 import path from 'node:path';
 
-export const PROVIDERS = ['anthropic', 'openai', 'deepl'];
+// Static entries cover the non-OpenAI-shape providers (anthropic speaks the
+// Messages API, deepl is the translation plugin). Everything OpenAI-compatible
+// comes from the preset registry, so adding a provider there automatically
+// makes its key storable here.
+export const PROVIDERS = [...new Set([
+  'anthropic', 'openai', 'deepl',
+  ...PROVIDER_PRESETS.map((p) => p.id)
+])];
 
 const DIR = agentchatHome();
 const FILE = path.join(DIR, 'keys.json');
@@ -39,7 +47,9 @@ export function readStore() {
   try {
     raw = readFileSync(FILE, 'utf8');
   } catch (err) {
-    logWarn('key file unreadable, treating as empty', err);
+    // The contract says a missing file is not an error, so ENOENT stays quiet;
+    // anything else (permissions, corruption at the fs level) is worth a warn.
+    if (!err || err.code !== 'ENOENT') logWarn('key file unreadable, treating as empty', err);
     return {};
   }
   let parsed;

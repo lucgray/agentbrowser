@@ -23,6 +23,7 @@ import * as claudeCli from './claude-cli.mjs';
 import * as genericCli from './generic-cli.mjs';
 import * as apiAnthropic from './api-anthropic.mjs';
 import * as apiOpenAi from './api-openai.mjs';
+import { PROVIDERS as PROVIDER_REGISTRY, adapterNameFor } from './providers.mjs';
 import * as acp from './acp.mjs';
 
 import { TOOLS } from '../hub/tools.mjs';
@@ -61,6 +62,15 @@ for (const name of GENERIC_CLI_NAMES) {
 // client instead of a per-CLI output parser.
 for (const name of ACP_NAMES) {
   registry[name] = (ctx) => createAcpSession(name, ctx);
+}
+
+// Multi-provider API adapters: every preset in providers.mjs becomes a
+// `<id>-api` adapter backed by the shared OpenAI-compatible engine. `openai`
+// itself is already registered above, so it is skipped here.
+for (const preset of PROVIDER_REGISTRY) {
+  if (preset.id === 'openai') continue;
+  registry[adapterNameFor(preset.id)] = (ctx) =>
+    apiOpenAi.createOpenAiApiSession({ ...ctx, providerPreset: preset });
 }
 
 export const ADAPTERS = Object.keys(registry);
@@ -150,6 +160,20 @@ function configuredModels(name) {
   return list
     .filter((m) => typeof m === 'string' || (m && typeof m === 'object' && m.id != null))
     .map((m) => (typeof m === 'string' ? { id: m, label: m } : { id: String(m.id), label: String(m.label == null ? m.id : m.label) }));
+}
+
+// Provider presets feed the descriptor table the same way built-in adapters
+// do: label and default models come from the registry, `provider` carries the
+// keystore key name when the preset needs one (keyless gateways get null so
+// probeAdapter never demands a key).
+for (const preset of PROVIDER_REGISTRY) {
+  if (preset.id === 'openai') continue;
+  FALLBACK_DESCRIPTORS[adapterNameFor(preset.id)] = {
+    label: preset.label,
+    models: preset.models,
+    defaultModel: preset.models.length ? preset.models[0].id : null,
+    provider: preset.needsKey ? preset.id : null
+  };
 }
 
 // name -> {label, models, defaultModel, provider}

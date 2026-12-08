@@ -1209,3 +1209,215 @@ button {
     transition: none;
   }
 }
+
+/* -- backend picker: two-pane adapter x model menu above the composer -- */
+
+.backend-picker {
+  position: relative;
+  align-self: flex-start;
+  z-index: 6;
+}
+
+.backend-picker-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--ac-radius-pill);
+  background: transparent;
+  color: var(--ac-text-muted);
+  font-size: 11.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.backend-picker-button:hover {
+  background: var(--ac-bg-2);
+  color: var(--ac-text);
+}
+
+.backend-picker-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ac-border);
+  flex: none;
+}
+
+.backend-picker-dot.on {
+  background: var(--ac-accent);
+}
+
+.backend-picker-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backend-picker-chevron {
+  flex: none;
+  transition: transform 160ms ease;
+}
+
+.backend-picker-chevron.open {
+  transform: rotate(180deg);
+}
+
+.backend-pop {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  /* fixed overall width: the columns own it, so the key form below can never
+     stretch the popover and leave dead space beside the panes */
+  width: 340px;
+  border: 1px solid var(--ac-border-soft);
+  border-radius: 12px;
+  background: var(--ac-bg-1);
+  box-shadow: 0 10px 32px rgba(16, 26, 21, 0.14);
+  overflow: hidden;
+  z-index: 30;
+}
+
+.backend-col {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 4px;
+  overflow-y: auto;
+  /* fixed height: hovering across adapters must never resize the popover,
+     so the menu never flickers while the user scans the list */
+  height: 292px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ac-border) transparent;
+}
+
+.backend-col-models {
+  border-left: 1px solid var(--ac-border-soft);
+  background: var(--ac-bg-2);
+}
+
+.backend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ac-text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+
+.backend-row:hover,
+.backend-row.menu {
+  background: var(--ac-accent-tint);
+}
+
+.backend-row.active {
+  color: var(--ac-accent-strong);
+  font-weight: 620;
+}
+
+.backend-row.off {
+  opacity: 0.55;
+}
+
+.backend-row-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backend-key-footer {
+  flex: none;
+  width: 100%;
+  border-top: 1px solid var(--ac-border-soft);
+  padding: 5px 7px;
+  background: var(--ac-bg-1);
+}
+
+.backend-key-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--ac-text-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+
+.backend-key-toggle:hover {
+  color: var(--ac-accent-strong);
+  background: var(--ac-accent-tint);
+}
+
+.backend-key-form {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.backend-key-select {
+  flex: none;
+  max-width: 108px;
+  border: 1px solid var(--ac-border-soft);
+  border-radius: 7px;
+  background: var(--ac-bg-1);
+  color: var(--ac-text);
+  font-size: 11px;
+  padding: 3px 4px;
+}
+
+.backend-models-empty {
+  padding: 8px 10px;
+  color: var(--ac-text-muted);
+  font-size: 11.5px;
+}
+
+.backend-key-editor {
+  display: flex;
+  gap: 5px;
+  margin: 6px 2px 2px;
+  padding: 6px;
+  border: 1px solid var(--ac-border-soft);
+  border-radius: 9px;
+  background: var(--ac-bg-1);
+}
+
+.backend-key-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ac-text);
+  font-size: 11.5px;
+  outline: none;
+}
+
+.backend-key-save {
+  flex: none;
+  padding: 2px 9px;
+  border: 0;
+  border-radius: var(--ac-radius-pill);
+  background: var(--ac-accent);
+  color: var(--ac-bg-1);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.backend-key-save:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
