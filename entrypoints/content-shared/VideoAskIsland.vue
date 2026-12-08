@@ -18,8 +18,16 @@ const CONTROL_BARS = [
     resolve(video: HTMLVideoElement) {
       const box = video.closest("[data-testid='videoPlayer'],[data-testid='videoComponent'],[data-testid='videoPlayerContainer']") || video.parentElement;
       if (!box || !box.querySelector("[role='slider']")) return null;
-      const svg = box.querySelector("button[role='button'] > div > svg");
-      return (svg?.parentElement?.parentElement?.parentElement?.parentElement as HTMLElement | null) || null;
+      // Semantic anchor: the fullscreen button is the one control every X
+      // player skin ships, and its aria-label survives the React redraws
+      // that reshuffle wrapper divs — far more durable than counting
+      // parentElement hops off an svg.
+      const full = box.querySelector("button[aria-label*='ullscreen'], button[aria-label*='全屏']");
+      if (full && full.parentElement) return full.parentElement as HTMLElement;
+      // Older skin: fall back to the row containing the time display.
+      const time = box.querySelector("[data-testid='videoTimeDisplay'], time");
+      const row = time?.parentElement?.parentElement;
+      return (row as HTMLElement | null) || null;
     },
     anchorLast: true,
   },
@@ -125,11 +133,24 @@ function pickMedia(target: EventTarget | null) {
 }
 function pickMediaAt(e: MouseEvent) {
   const direct = pickMedia(e.target);
-  if (direct) return direct;
-  if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY) || typeof document.elementsFromPoint !== 'function') return null;
+  if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY) || typeof document.elementsFromPoint !== 'function') return direct;
   let stack: Element[];
-  try { stack = document.elementsFromPoint(e.clientX, e.clientY); } catch (err) { logWarn('elementsFromPoint failed', err); return null; }
-  if (hoverEl.value && stack.includes(hoverEl.value)) {
+  try { stack = document.elementsFromPoint(e.clientX, e.clientY); } catch (err) { logWarn('elementsFromPoint failed', err); return direct; }
+  if (direct) {
+    if (direct.kind === 'video') return direct;
+    // Poster/preview frames sit exactly on top of their <video>: when the
+    // hover-point stack contains a video underneath the image, the image is
+    // player chrome, not standalone media. The video must own the hover —
+    // otherwise the control-bar icon and the image float chip both claim the
+    // same player and two @ controls appear for one video.
+    const under = stack.find((el) => el.tagName === 'VIDEO');
+    if (under) return { el: under as HTMLElement, kind: 'video' as const };
+    return direct;
+  }
+  // elementsFromPoint lists occluded elements too, so the fast path must
+  // prove the media is not actually covered (sticky nav, immersive chrome) —
+  // otherwise scrolling an image under the header keeps the chip "hovered".
+  if (hoverEl.value && stack.includes(hoverEl.value) && !mediaCovered(stack, hoverEl.value)) {
     return { el: hoverEl.value, kind: hoverEl.value.tagName === 'VIDEO' ? 'video' as const : 'image' as const };
   }
   for (const el of stack) {
@@ -145,7 +166,26 @@ function placeButton(el: HTMLElement, kind: string) {
   if (left > window.innerWidth - 28) return false;
   let top = -1;
   const hi = Math.min(r.bottom - 24, window.innerHeight - 28);
-  for (let y = Math.round(Math.max(4, r.top + 8)); y <= hi; y += 24) {
+  // Sticky/fixed page chrome (X's top nav is 54px) participates in hit-testing
+  // only where it has pointer-events, so the coverage scan alone can accept a
+  // position the bar merely paints over. Measure the chrome geometrically at
+  // the media's centre and never place above its bottom edge.
+  let chromeBottom = 0;
+  const centerX = Math.round(Math.min(Math.max(r.left + r.width / 2, 4), window.innerWidth - 4));
+  for (const probeY of [6, 26, 46]) {
+    const hit = document.elementFromPoint(centerX, probeY);
+    if (!hit) continue;
+    let fixed: HTMLElement | null = hit as HTMLElement;
+    while (fixed && !['fixed', 'sticky'].includes(getComputedStyle(fixed).position)) {
+      fixed = fixed.parentElement;
+    }
+    if (fixed) {
+      const fr = fixed.getBoundingClientRect();
+      if (fr.top <= 0 && fr.bottom > chromeBottom && fr.width > r.width * 0.5) chromeBottom = fr.bottom;
+    }
+  }
+  const startY = Math.round(Math.max(4, r.top + 8, chromeBottom + 2));
+  for (let y = startY; y <= hi; y += 24) {
     let stack: Element[];
     try { stack = document.elementsFromPoint(left + 10, y + 10); } catch (err) { logWarn('elementsFromPoint failed', err); top = y; break; }
     if (!mediaCovered(stack, el)) { top = y; break; }
@@ -190,13 +230,28 @@ function mountControlIcon(video: HTMLVideoElement) {
   b.className = 'myna-media-cb';
   b.title = 'Myna';
   b.textContent = '@';
+  // Full UA-reset: without clearing background/border/padding the button
+  // renders as the browser's default white box next to the player's native
+  // controls. Player control bars are universally white-icon-on-dark.
   b.style.display = 'inline-flex';
   b.style.alignItems = 'center';
   b.style.justifyContent = 'center';
-  b.style.color = 'inherit';
+  b.style.background = 'transparent';
+  b.style.border = 'none';
+  b.style.padding = '0';
+  b.style.margin = '0';
+  b.style.cursor = 'pointer';
+  b.style.color = 'white';
+  b.style.fontSize = '19px';
+  b.style.fontWeight = '700';
+  b.style.lineHeight = '1';
+  b.style.fontFamily = 'system-ui, sans-serif';
+  b.style.textShadow = '0 1px 3px rgba(0,0,0,0.7)';
   b.style.opacity = '0.92';
   b.style.width = '36px';
   b.style.height = '36px';
+  b.style.flex = '0 0 auto';
+  b.style.alignSelf = 'center';
   b.addEventListener('mousedown', (e) => e.preventDefault());
   b.addEventListener('click', (e) => {
     e.preventDefault();
@@ -385,10 +440,23 @@ function startTick() {
     nowIndex.value = hit;
   }, 500);
 }
+function controlBarSite() {
+  return CONTROL_BARS.some((s) => s.match.test(location.hostname));
+}
 function onMouseOver(e: MouseEvent) {
   const hit = pickMediaAt(e);
   if (!hit) {
     if (hoverEl.value) scheduleHide();
+    return;
+  }
+  // Control-bar sites never get the float chip for videos: X renders its
+  // player controls lazily, so injection can legitimately fail until the
+  // controls exist — but the fallback float lands under sticky headers and
+  // immersive-mode chrome. Every hover retries the injection, so the @
+  // appears in the bar as soon as the controls render.
+  if (hit.kind === 'video' && controlBarSite()) {
+    mountControlIcon(hit.el as HTMLVideoElement);
+    if (hoverMode.value === 'float') hideButton();
     return;
   }
   if (hit.kind === 'video' && mountControlIcon(hit.el as HTMLVideoElement)) {
