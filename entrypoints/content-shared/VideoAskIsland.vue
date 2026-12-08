@@ -230,7 +230,22 @@ function mountControlIcon(video: HTMLVideoElement) {
   b.type = 'button';
   b.className = 'myna-media-cb';
   b.title = 'Myna';
-  b.textContent = '@';
+  // Static miniature of the panel mascot, inverted for dark player chrome:
+  // white body, soft wing, warm beak, single dark pupil (the eye ring is
+  // noise at control-bar size). Hex literals are banned in UI sources, so
+  // every color here is rgb()/a keyword.
+  b.innerHTML = [
+    '<svg width="17" height="17" viewBox="0 0 64 64" aria-hidden="true" style="flex:0 0 auto">',
+    '<path d="M15 40 L4 48 L13.5 47 Z" fill="white"/>',
+    '<path d="M17 44 L7 54 L16.5 51 Z" fill="white"/>',
+    '<path d="M29 16 C40 16 49 25 49 36 C49 47 40 54 29 54 C19 54 11 47 11 37 C11 26 19 16 29 16 Z" fill="white"/>',
+    '<path d="M23 29 L37 35 L30 39 L36 46 L20 38 L25 35 Z" fill="rgba(255,255,255,0.68)"/>',
+    '<circle cx="41" cy="23" r="10.5" fill="white"/>',
+    '<path d="M50.5 25.5 L59 28.5 L50.5 31 Z" fill="rgb(255,176,32)"/>',
+    '<circle cx="44" cy="21.5" r="2" fill="rgb(28,34,31)"/>',
+    '</svg>',
+    `<span style="line-height:1">${t('media.askShort')}</span>`,
+  ].join('');
   // Full UA-reset: without clearing background/border/padding the button
   // renders as the browser's default white box next to the player's native
   // controls. Player control bars are universally white-icon-on-dark.
@@ -243,14 +258,17 @@ function mountControlIcon(video: HTMLVideoElement) {
   b.style.margin = '0';
   b.style.cursor = 'pointer';
   b.style.color = 'white';
-  b.style.fontSize = '19px';
+  b.style.fontSize = '12px';
   b.style.fontWeight = '700';
   b.style.lineHeight = '1';
   b.style.fontFamily = 'system-ui, sans-serif';
   b.style.textShadow = '0 1px 3px rgba(0,0,0,0.7)';
-  b.style.opacity = '0.92';
-  b.style.width = '36px';
-  b.style.height = '36px';
+  b.style.opacity = '0.94';
+  b.style.height = '28px';
+  b.style.padding = '0 9px 0 6px';
+  b.style.gap = '4px';
+  b.style.borderRadius = '999px';
+  b.style.background = 'rgba(255,255,255,0.14)';
   b.style.flex = '0 0 auto';
   b.style.alignSelf = 'center';
   b.addEventListener('mousedown', (e) => e.preventDefault());
