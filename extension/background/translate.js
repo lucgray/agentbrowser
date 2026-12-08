@@ -6,6 +6,7 @@
 import * as cdp from './cdp.js';
 
 const BINDING = '__abTranslateBus';
+const I18N_URL = 'content/i18n.js';
 const CORE_URL = 'page/translate-core.js';
 const ENGINE_URL = 'page/translate-engine.js';
 const STORAGE_KEY = 'abTranslate';
@@ -120,14 +121,15 @@ export function askBatch(tabId, args, sendResponse) {
 
 async function loadSources() {
   if (sources) return sources;
-  const [core, engine] = await Promise.all([
+  const [i18n, core, engine] = await Promise.all([
+    fetch(chrome.runtime.getURL(I18N_URL)).then((r) => r.text()),
     fetch(chrome.runtime.getURL(CORE_URL)).then((r) => r.text()),
     fetch(chrome.runtime.getURL(ENGINE_URL)).then((r) => r.text()),
   ]);
   // The core ships ES exports for node --test; the page evaluate is a classic
   // script, so they are stripped here before concatenation.
   const coreClassic = core.replace(/^export\s+/gm, '');
-  sources = coreClassic + '\n' + engine;
+  sources = i18n + '\n' + coreClassic + '\n' + engine;
   return sources;
 }
 

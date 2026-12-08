@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, shallowRef } from 'vue';
 import { browser } from 'wxt/browser';
+import { t } from '../../shared/i18n';
 import { AtSign, BookOpen, Captions, Download, MessageSquareText, X } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import { MessageResponse } from '@/components/ai-elements/message';
@@ -22,7 +23,7 @@ const CONTROL_BARS = [
       // player skin ships, and its aria-label survives the React redraws
       // that reshuffle wrapper divs — far more durable than counting
       // parentElement hops off an svg.
-      const full = box.querySelector("button[aria-label*='ullscreen'], button[aria-label*='全屏']");
+      const full = box.querySelector("button[aria-label*='ullscreen'], button[aria-label*='\u5168\u5c4f']");
       if (full && full.parentElement) return full.parentElement as HTMLElement;
       // Older skin: fall back to the row containing the time display.
       const time = box.querySelector("[data-testid='videoTimeDisplay'], time");
@@ -339,7 +340,7 @@ function downloadVideo(anchor: DOMRect) {
   menuBusy.download = true;
   onDownload((ok, detail) => {
     menuBusy.download = false;
-    showToast(anchor, ok ? `已下载: ${detail}` : detail, !ok);
+    showToast(anchor, ok ? t('media.downloaded', { name: detail }) : detail, !ok);
     setTimeout(closeMenu, 1600);
   });
 }
@@ -350,7 +351,7 @@ function fetchSubs(kind: string, anchor: DOMRect | { left: number; top: number }
   serviceCall('media', 'subtitleFetch', { kind }).then((res: AnyObj) => {
     menuBusy[key] = false;
     const ok = !!res?.success;
-    showToast(anchor, ok ? `已保存: ${res.name || 'saved'}` : String(res?.error || 'fetch failed'), !ok);
+    showToast(anchor, ok ? t('media.saved', { name: res.name || 'saved' }) : String(res?.error || t('media.fetchFailed')), !ok);
     if (menuOpen.value) setTimeout(closeMenu, 1600);
   }).catch((err: unknown) => {
     menuBusy[key] = false;
@@ -389,7 +390,7 @@ async function loadCues() {
   const res = await learnAsk('cues');
   learnLoading.value = false;
   if (!res?.success || !res.cues?.length) {
-    learnError.value = `没有可用字幕${res?.error ? `：${res.error}` : ''}`;
+    learnError.value = t('media.learnNoSubs') + (res?.error ? `：${res.error}` : '');
     return;
   }
   learnCues.value = res.cues.map((c: AnyObj) => ({ start: Number(c.start) || 0, text: String(c.text || ''), tr: '' }));
@@ -418,11 +419,11 @@ function seekCue(start: number) {
 function runGeneration(kind: 'summary' | 'danmaku') {
   if (generation.running) return;
   generation.kind = kind;
-  generation.text = '生成中…';
+  generation.text = t('media.generating');
   generation.running = true;
   learnAsk(kind).then((res: AnyObj) => {
     if (!res?.success) {
-      generation.text = `生成失败：${res?.error || '未知错误'}`;
+      generation.text = t('media.generateFailed', { error: res?.error || t('media.errorUnknown') });
       generation.running = false;
     }
   });
@@ -502,9 +503,9 @@ function runtimeMessage(msg: AnyObj, _sender: AnyObj, sendResponse: (v: AnyObj) 
   if (msg.cmd === 'learn_event') {
     const ev = msg.event || {};
     if (generation.running) {
-      if (ev.kind === 'token' && ev.text) generation.text = generation.text === '生成中…' ? String(ev.text) : generation.text + String(ev.text);
+      if (ev.kind === 'token' && ev.text) generation.text = generation.text === t('media.generating') ? String(ev.text) : generation.text + String(ev.text);
       if (ev.kind === 'error') {
-        generation.text += `\n\n生成出错：${ev.message || 'error'}`;
+        generation.text += `\n\n${t('media.generateError', { error: ev.message || 'error' })}`;
         generation.running = false;
       }
       if (ev.kind === 'done') generation.running = false;
@@ -562,7 +563,7 @@ onUnmounted(() => {
       @mouseleave="scheduleHide"
     >
       <Button type="button" size="sm" class="h-8 rounded-full px-3 text-xs shadow-lg" @mousedown.prevent @click.prevent.stop="toggleMenu(chipRect())">
-        <AtSign :size="14" /><span>引用</span>
+        <AtSign :size="14" /><span>{{ t('media.askShort') }}</span>
       </Button>
     </div>
 
@@ -575,21 +576,21 @@ onUnmounted(() => {
       @mouseenter="clearHideTimer"
       @mouseleave="scheduleHide"
     >
-      <div class="myna-menu-label">媒体操作</div>
+      <div class="myna-menu-label">{{ t('media.operations') }}</div>
       <Button type="button" variant="ghost" size="sm" class="myna-menu-item" @click="onAsk">
-        <AtSign :size="14" /><span>引用到 Myna</span>
+        <AtSign :size="14" /><span>{{ t('media.ask') }}</span>
       </Button>
       <Button v-if="hoverKind==='video' && hasSubtitleSite" type="button" variant="ghost" size="sm" class="myna-menu-item" @click="openLearn">
-        <BookOpen :size="14" /><span>学习弹窗</span>
+        <BookOpen :size="14" /><span>{{ t('media.learn') }}</span>
       </Button>
       <Button v-if="hoverKind==='video' && hasSubtitleSite" type="button" variant="ghost" size="sm" class="myna-menu-item" :disabled="menuBusy.subs" @click="fetchSubs('subs',{left:menuPos.left,top:menuPos.top})">
-        <Captions :size="14" /><span>{{ menuBusy.subs?'获取中…':'获取字幕' }}</span>
+        <Captions :size="14" /><span>{{ menuBusy.subs ? t('media.subsFetching') : t('media.subsFetch') }}</span>
       </Button>
       <Button v-if="hoverKind==='video' && hasDanmaku" type="button" variant="ghost" size="sm" class="myna-menu-item" :disabled="menuBusy.danmaku" @click="fetchSubs('danmaku',{left:menuPos.left,top:menuPos.top})">
-        <MessageSquareText :size="14" /><span>{{ menuBusy.danmaku?'获取中…':'获取弹幕' }}</span>
+        <MessageSquareText :size="14" /><span>{{ menuBusy.danmaku ? t('media.subsFetching') : t('media.danmakuFetch') }}</span>
       </Button>
       <Button v-if="hoverKind==='video'" type="button" variant="ghost" size="sm" class="myna-menu-item" :disabled="menuBusy.download" @click="downloadVideo(menuAnchorRect())">
-        <Download :size="14" /><span>{{ menuBusy.download?'下载中…':'下载视频' }}</span>
+        <Download :size="14" /><span>{{ menuBusy.download ? t('media.downloading') : t('media.download') }}</span>
       </Button>
     </div>
 
@@ -606,20 +607,20 @@ onUnmounted(() => {
     <aside v-if="learnOpen" id="agentbrowser-learn" class="myna-learn" :data-abtheme="floatTheme">
       <div class="myna-card-header">
         <div class="myna-learn-tabs">
-          <Button type="button" :variant="learnTabKey==='cues'?'secondary':'ghost'" size="xs" @click="learnTabKey='cues'">逐句</Button>
-          <Button type="button" :variant="learnTabKey==='summary'?'secondary':'ghost'" size="xs" @click="learnTabKey='summary'">AI 摘要</Button>
-          <Button v-if="hasDanmaku" type="button" :variant="learnTabKey==='danmaku'?'secondary':'ghost'" size="xs" @click="learnTabKey='danmaku'">弹幕热议</Button>
+          <Button type="button" :variant="learnTabKey==='cues'?'secondary':'ghost'" size="xs" @click="learnTabKey='cues'">{{ t('media.learnCues') }}</Button>
+          <Button type="button" :variant="learnTabKey==='summary'?'secondary':'ghost'" size="xs" @click="learnTabKey='summary'">{{ t('media.learnSummary') }}</Button>
+          <Button v-if="hasDanmaku" type="button" :variant="learnTabKey==='danmaku'?'secondary':'ghost'" size="xs" @click="learnTabKey='danmaku'">{{ t('media.learnDanmaku') }}</Button>
         </div>
-        <Button type="button" variant="ghost" size="icon-xs" title="关闭" @click="closeLearn"><X :size="14" /></Button>
+        <Button type="button" variant="ghost" size="icon-xs" :title="t('media.close')" @click="closeLearn"><X :size="14" /></Button>
       </div>
       <div class="myna-learn-tools">
-        <Button type="button" variant="outline" size="xs" :disabled="menuBusy.subs" title="导出字幕文件" @click="fetchSubs('subs',{left:menuPos.left,top:menuPos.top})">SRT</Button>
-        <Button type="button" :variant="learnFollow?'secondary':'outline'" size="xs" title="跟随播放头滚动" @click="learnFollow=!learnFollow">跟随</Button>
+        <Button type="button" variant="outline" size="xs" :disabled="menuBusy.subs" :title="t('media.learnExportTitle')" @click="fetchSubs('subs',{left:menuPos.left,top:menuPos.top})">SRT</Button>
+        <Button type="button" :variant="learnFollow?'secondary':'outline'" size="xs" :title="t('media.learnFollowTitle')" @click="learnFollow=!learnFollow">{{ t('media.learnFollow') }}</Button>
         <span class="myna-learn-live" :class="{ 'is-live': learnLive }"><i />LIVE</span>
       </div>
       <div class="myna-learn-body">
         <div v-if="learnTabKey==='cues'" class="myna-learn-pane">
-          <div v-if="learnLoading" class="myna-learn-note">读取字幕…</div>
+          <div v-if="learnLoading" class="myna-learn-note">{{ t('media.learnLoading') }}</div>
           <div v-else-if="learnError" class="myna-learn-note">{{ learnError }}</div>
           <template v-else>
             <button v-for="(cue,i) in learnCues" :key="i" type="button" class="myna-learn-cue" :class="{'is-now':i===nowIndex}" @click="seekCue(cue.start)">
@@ -631,13 +632,13 @@ onUnmounted(() => {
         <div v-else-if="learnTabKey==='summary'" class="myna-learn-pane myna-ai-pane">
           <MessageResponse v-if="generation.kind==='summary'" :content="generation.text" />
           <Button type="button" variant="secondary" size="sm" :disabled="generation.running&&generation.kind==='summary'" @click="runGeneration('summary')">
-            {{ generation.running&&generation.kind==='summary' ? '生成中…' : '生成汇总' }}
+            {{ generation.running && generation.kind === 'summary' ? t('media.generating') : t('media.generateSummary') }}
           </Button>
         </div>
         <div v-else class="myna-learn-pane myna-ai-pane">
           <MessageResponse v-if="generation.kind==='danmaku'" :content="generation.text" />
           <Button type="button" variant="secondary" size="sm" :disabled="generation.running&&generation.kind==='danmaku'" @click="runGeneration('danmaku')">
-            {{ generation.running&&generation.kind==='danmaku' ? '生成中…' : '生成热议分析' }}
+            {{ generation.running && generation.kind === 'danmaku' ? t('media.generating') : t('media.generateDanmaku') }}
           </Button>
         </div>
       </div>

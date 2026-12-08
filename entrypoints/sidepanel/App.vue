@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import type { PromptInputMessage } from '@/components/ai-elements/prompt-input'
 import type { MynaBirdState } from './MynaBird.vue'
-import { GlobeIcon, Maximize2Icon, Minimize2Icon, MoreHorizontalIcon } from '@lucide/vue'
+import { BrainIcon, GlobeIcon, Maximize2Icon, Minimize2Icon, MoreHorizontalIcon } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { InputGroupAddon } from '@/components/ui/input-group'
@@ -20,6 +25,7 @@ import {
   MessageContent,
   MessageResponse,
 } from '@/components/ai-elements/message'
+import { Shimmer } from '@/components/ai-elements/shimmer'
 import {
   PromptInput,
   PromptInputActionAddAttachments,
@@ -34,16 +40,20 @@ import {
 import { createChromeHubTransport } from '../../shared/adapters/chrome-hub-transport'
 import { createChromeTabContextSource } from '../../shared/adapters/chrome-tab-context'
 import { useChatStore } from '../../shared/stores/chat'
+import { languageOverride, setLanguageOverride, t } from '../../shared/i18n'
 import { usePluginStore } from '../../shared/stores/plugins'
 import MynaBird from './MynaBird.vue'
+import TurnSteps from './TurnSteps.vue'
 import BackendPicker from './BackendPicker.vue'
 import PluginStore from './PluginStore.vue'
+import SettingsPanel from './SettingsPanel.vue'
 
 const chat = useChatStore()
 const plugins = usePluginStore()
 const transport = createChromeHubTransport()
 const tabContext = createChromeTabContextSource()
 const pluginsOpen = ref(false)
+const settingsOpen = ref(false)
 
 onMounted(() => {
   plugins.attach(transport)
@@ -74,7 +84,7 @@ function handleSubmit(message: PromptInputMessage) {
     console.warn('[myna] attachment data unavailable', invalid.map(file => file.name))
   }
   const usable = attachments.filter(file => file.base64)
-  const text = message.text.trim() || (usable.length ? 'Sent with attachments' : '')
+  const text = message.text.trim() || (usable.length ? t('panel.sentWithAttachments') : '')
   if (!text) return
   composerExpanded.value = false
   composerLong.value = false
@@ -123,17 +133,13 @@ const birdState = computed<MynaBirdState>(() => {
 })
 
 // ---- empty-stage rotating hints (typewriter) ----
-const HINTS = [
-  'Select text on the page — 小八 reads it with you',
-  'Hover a video and ask what just happened',
-  'Right-click a passage and Ask Myna',
-]
+const HINTS = computed(() => [t('panel.hint1'), t('panel.hint2'), t('panel.hint3')])
 const hintText = ref('')
 const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 let hintTimer: ReturnType<typeof setTimeout> | undefined
 
 function typewriterRound(index: number, char: number, deleting: boolean) {
-  const line = HINTS[index] ?? HINTS[0] ?? ''
+  const line = HINTS.value[index] ?? HINTS.value[0] ?? ''
   if (!deleting && char <= line.length) {
     hintText.value = line.slice(0, char)
     hintTimer = setTimeout(() => typewriterRound(index, char + 1, false), 42)
@@ -148,12 +154,12 @@ function typewriterRound(index: number, char: number, deleting: boolean) {
     hintTimer = setTimeout(() => typewriterRound(index, Math.max(0, char - 3), true), 26)
     return
   }
-  const next = (index + 1) % HINTS.length
+  const next = (index + 1) % HINTS.value.length
   hintTimer = setTimeout(() => typewriterRound(next, 1, false), 350)
 }
 
 if (reduceMotion) {
-  hintText.value = HINTS[0] ?? ''
+  hintText.value = HINTS.value[0] ?? ''
 } else {
   typewriterRound(0, 1, false)
 }
@@ -168,30 +174,54 @@ if (reduceMotion) {
   >
     <section class="browser-status" :class="{ offline: !chat.connected, bare: !chat.messages.length }">
       <span class="status-dot" />
-      <span class="status-copy">{{ chat.connected ? 'Myna can use this browser' : 'Waiting for the browser bridge' }}</span>
+      <span class="status-copy">{{ chat.connected ? t('panel.statusOnline') : t('panel.statusOffline') }}</span>
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
-          <button class="icon-button status-menu-button" type="button" aria-label="More actions">
+          <button class="icon-button status-menu-button" type="button" :aria-label="t('panel.moreActions')">
             <MoreHorizontalIcon :size="16" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem @select="chat.newChat">
-            New chat
+            {{ t('panel.newChat') }}
           </DropdownMenuItem>
           <DropdownMenuItem :disabled="!chat.currentTab" @select="chat.toggleCurrentTabIncluded">
-            {{ chat.currentTabIncluded ? 'Exclude current tab' : 'Include current tab' }}
+            {{ chat.currentTabIncluded ? t('panel.excludeTab') : t('panel.includeTab') }}
           </DropdownMenuItem>
           <DropdownMenuItem @select="pluginsOpen = true">
-            Plugin store
+            {{ t('panel.pluginStore') }}
           </DropdownMenuItem>
+          <DropdownMenuItem @select="settingsOpen = true">
+            {{ t('settings.title') }}
+          </DropdownMenuItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              {{ t('panel.language') }}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuRadioGroup
+                :model-value="languageOverride()"
+                @update:model-value="(v) => setLanguageOverride(String(v))"
+              >
+                <DropdownMenuRadioItem value="auto">
+                  {{ t('panel.languageAuto') }}
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="en">
+                  English
+                </DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="zh">
+                  中文
+                </DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
         </DropdownMenuContent>
       </DropdownMenu>
     </section>
 
     <div v-if="chat.messages.length" class="session-row">
       <button class="new-chat" type="button" @click="chat.newChat">
-        New chat
+        {{ t('panel.newChat') }}
       </button>
       <div class="mascot-mark" aria-label="小八">
         <MynaBird :state="birdState" :size="44" />
@@ -201,28 +231,35 @@ if (reduceMotion) {
 
     <Conversation v-if="chat.messages.length" class="conversation-region">
       <ConversationContent class="conversation-content">
+        <template v-for="message in chat.messages" :key="message.id">
+        <div v-if="message.role === 'system'" class="sys-chip">{{ message.text }}</div>
         <Message
-          v-for="message in chat.messages"
-          :key="message.id"
+          v-else
           :from="message.role"
         >
           <span v-if="message.role === 'assistant'" class="message-bird">
             <MynaBird state="idle" :size="20" still />
           </span>
           <MessageContent>
-            <MessageResponse :content="message.text" />
-            <div v-if="message.toolCalls?.length" class="tool-list">
-              <span
-                v-for="(call, index) in message.toolCalls"
-                :key="call.id || `${call.tool}-${index}`"
-                class="tool-pill"
-                :class="call.status"
-              >
-                {{ call.tool }}<template v-if="call.label"> · {{ call.label }}</template>
-              </span>
+            <TurnSteps
+              :steps="message.steps"
+              :legacy-thinking="message.thinking"
+              :legacy-tool-calls="message.toolCalls"
+              :active="message.streaming === true"
+            />
+            <div
+              v-if="!message.steps?.length && !message.thinking && message.streaming && !message.text"
+              class="reasoning-waiting"
+            >
+              <BrainIcon class="size-4" />
+              <Shimmer :duration="1">
+                {{ t('panel.thinking') }}
+              </Shimmer>
             </div>
+            <MessageResponse :content="message.text" />
           </MessageContent>
         </Message>
+        </template>
       </ConversationContent>
       <ConversationScrollButton />
     </Conversation>
@@ -244,7 +281,7 @@ if (reduceMotion) {
         </div>
         <template v-if="chat.connected">
           <h3 class="stage-title">
-            Reading together starts anywhere.
+            {{ t('panel.stageTitle') }}
           </h3>
           <p class="stage-hint">
             {{ hintText }}<span class="hint-caret" />
@@ -252,10 +289,12 @@ if (reduceMotion) {
         </template>
         <template v-else>
           <h3 class="stage-title">
-            小八 is reaching your browser
+            <Shimmer as="span" :duration="1.6">
+              {{ t('panel.stageConnecting') }}
+            </Shimmer>
           </h3>
           <p class="stage-hint static">
-            Make sure the local hub is running — it perches on ws://127.0.0.1:9010
+            {{ t('panel.stageHubHint') }}
           </p>
         </template>
       </div>
@@ -276,7 +315,7 @@ if (reduceMotion) {
         <GlobeIcon class="tab-icon" :size="14" />
         <span class="tab-title">{{ chat.currentTab.title }}</span>
         <span class="tab-action">
-          {{ chat.currentTabIncluded ? 'Controlling this tab' : 'Let Myna control this tab' }}
+          {{ chat.currentTabIncluded ? t('panel.controllingTab') : t('panel.controlTab') }}
         </span>
       </button>
 
@@ -297,7 +336,7 @@ if (reduceMotion) {
           </InputGroupAddon>
           <PromptInputTextarea
             class="myna-textarea"
-            placeholder="Message"
+            :placeholder="t('panel.messagePlaceholder')"
             :disabled="!chat.connected"
           />
           <InputGroupAddon align="inline-end" class="composer-end">
@@ -305,7 +344,7 @@ if (reduceMotion) {
               v-if="composerLong || composerExpanded"
               class="composer-icon composer-expand"
               type="button"
-              :aria-label="composerExpanded ? 'Collapse editor' : 'Expand editor'"
+              :aria-label="composerExpanded ? t('panel.collapseEditor') : t('panel.expandEditor')"
               :aria-pressed="composerExpanded"
               @click="toggleComposerExpanded"
             >
@@ -324,5 +363,6 @@ if (reduceMotion) {
     </footer>
 
     <PluginStore v-if="pluginsOpen" @close="pluginsOpen = false" />
+    <SettingsPanel v-if="settingsOpen" @close="settingsOpen = false" />
   </div>
 </template>

@@ -3,6 +3,7 @@
 // it must open the panel inside the user's click gesture.
 import * as subtitle from './subtitle.js';
 import { registerService } from './plugin-services.js';
+import '../content/i18n.js';
 
 const mediaDlTabs = new Map(); // download id -> {tabId,timer}
 const learnChats = new Map(); // chatId -> {tabId}
@@ -79,14 +80,14 @@ function learnAnalyze(tabId, args, sendResponse, sender) {
             .map((e) => `${Math.round(e.t)}s: ${e.text}`)
             .join('\n');
           return (
-            `你是弹幕舆情助手。这是视频「${title}」的弹幕（时间:内容，等距抽样 ${r.entries.length} 条）。` +
-            '用中文回答：观众在激烈讨论什么？归纳 3-5 个热议话题、各自观点倾向和出现的大致时间段。\n\n' +
+            globalThis.MynaI18n.t('prompt.danmakuSystem', { title, count: r.entries.length }) +
+            globalThis.MynaI18n.t('prompt.danmakuAnalyze') +
             lines
           );
         })
       : subtitle.transcriptExcerpt(tabId).then((r) =>
-          `你是视频学习助手。这是视频「${title}」的字幕转写（时间线对齐节选）。` +
-          '用中文汇总：1) 主题概述 2) 分节要点 3) 三个值得记住的结论。\n\n' +
+          globalThis.MynaI18n.t('prompt.summarySystem', { title }) +
+          globalThis.MynaI18n.t('prompt.summaryAnalyze') +
           r.text
         );
   gather

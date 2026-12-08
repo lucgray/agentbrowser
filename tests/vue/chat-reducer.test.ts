@@ -70,3 +70,24 @@ describe('chat reducer', () => {
     });
   });
 });
+
+describe('thinking events', () => {
+  it('accumulate into the active assistant message, never as a raw system message', () => {
+    let state = startUserTurn(initialChatState(), 'hello');
+    state = reduceChatEvent(state, { kind: 'thinking', text: 'reasoning step one. ' });
+    state = reduceChatEvent(state, { kind: 'thinking', text: 'step two.' });
+    const assistant = state.messages.find((m) => m.role === 'assistant');
+    expect(assistant?.thinking).toBe('reasoning step one. step two.');
+    // regression: thinking must not leak into the visible message text or
+    // spawn 'thinking: …' system rows (shipped bug — raw implementation detail
+    // rendered as plain chat content)
+    expect(state.messages.some((m) => m.text.startsWith('thinking:'))).toBe(false);
+    expect(assistant?.text).toBe('');
+  });
+
+  it('thinking before any assistant turn still lands somewhere visible', () => {
+    let state = initialChatState();
+    state = reduceChatEvent(state, { kind: 'thinking', text: 'orphan thought' });
+    expect(state.messages.some((m) => m.text.includes('orphan thought'))).toBe(true);
+  });
+});

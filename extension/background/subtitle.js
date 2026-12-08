@@ -14,6 +14,7 @@ import {
 } from '../page/subtitle-core.js';
 
 const BINDING = '__abSubtitleBus';
+const I18N_URL = 'content/i18n.js';
 const CORE_URL = 'page/subtitle-core.js';
 const ENGINE_URL = 'page/subtitle-engine.js';
 const SIDEBAR_URL = 'page/subtitle-sidebar.js';
@@ -31,7 +32,8 @@ export function wireHub({ sendToHub }) {
 
 async function loadSources() {
   if (sources) return sources;
-  const [core, engine, sidebar] = await Promise.all([
+  const [i18n, core, engine, sidebar] = await Promise.all([
+    fetch(chrome.runtime.getURL(I18N_URL)).then((r) => r.text()),
     fetch(chrome.runtime.getURL(CORE_URL)).then((r) => r.text()),
     fetch(chrome.runtime.getURL(ENGINE_URL)).then((r) => r.text()),
     fetch(chrome.runtime.getURL(SIDEBAR_URL)).then((r) => r.text()),
@@ -39,7 +41,7 @@ async function loadSources() {
   // The core ships ES exports for node --test; the page evaluate is a classic
   // script, so they are stripped before concatenation. Core first: engine and
   // sidebar call its helpers (fmtTs/buildSrt/...) as top-level globals.
-  sources = core.replace(/^export\s+/gm, '') + '\n' + engine + '\n' + sidebar;
+  sources = i18n + '\n' + core.replace(/^export\s+/gm, '') + '\n' + engine + '\n' + sidebar;
   return sources;
 }
 

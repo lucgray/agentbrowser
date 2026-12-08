@@ -1,5 +1,6 @@
 import { defineContentScript } from 'wxt/utils/define-content-script';
 
+import '../extension/content/i18n.js';
 import '../extension/ui/ac-tokens.css';
 import '../extension/content/float-theme.css';
 import '../extension/content/annotation.css';

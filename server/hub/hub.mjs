@@ -251,6 +251,7 @@ async function storeKey(provider, key) {
 // ---------------------------------------------------------------------------
 // State
 
+let lastUiLanguage = null;
 // browserId -> { id, ws, name, version, connectedAt }. Several browsers (or
 // Chrome profiles) can run the extension against one hub: each identifies
 // itself in hello.browser (v2.13). Chats bind to the browser they started
@@ -1981,6 +1982,7 @@ function handleHello(ws, msg) {
     ws.agentchatRole = "extension";
     ws.browserId = id;
     extensions.set(id, { id, ws, name, version: msg.version || null, connectedAt: Date.now() });
+    if (typeof msg.uiLanguage === 'string') lastUiLanguage = msg.uiLanguage;
     if (primaryBrowserId == null) primaryBrowserId = id;
     log(`extension connected: ${name} (${id})`, msg.version ? "v" + msg.version : "", `browsers=${extensions.size}`);
     // Load the keystore before the first capabilities message so keyConfigured
@@ -2100,6 +2102,7 @@ function handleMessage(ws, msg) {
     else if (msg.type === "set_key") handleSetKey(ws, msg);
     else if (msg.type === "set_proactive_config") handleSetProactiveConfig(ws, msg);
     else if (msg.type === "get_capabilities") sendCapabilities(ws);
+    else if (msg.type === "ui_language" && typeof msg.lang === "string") lastUiLanguage = msg.lang;
     else if (msg.type === "chat_list") handleChatList(ws);
     else if (msg.type === "chat_resume") handleChatResume(ws, msg);
     else if (msg.type === "translate_request")
@@ -2407,6 +2410,7 @@ async function adminState() {
     translateProvider: await Promise.resolve(translator.provider()).catch(() => "free"),
     translateStats: translator.stats(),
     remote: remoteStatus(),
+    uiLanguage: lastUiLanguage,
     config,
     port: PORT,
     version: PROTOCOL_VERSION,

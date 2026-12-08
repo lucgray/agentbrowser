@@ -1,4 +1,5 @@
 import { defineContentScript } from 'wxt/utils/define-content-script';
+import '../extension/content/i18n.js';
 import './content-shared/content-ui.css';
 import VideoAskIsland from './content-shared/VideoAskIsland.vue';
 import { mountVueIsland } from './content-shared/vue-island';

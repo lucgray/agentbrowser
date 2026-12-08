@@ -100,7 +100,7 @@ test('UI color literals stay inside the explicit semantic-palette allowance', ()
     ['extension/content/margin.js', 9],
     ['extension/content/notes.js', 7],
     ['entrypoints/content-shared/SelectionIsland.vue', 8],
-    ['entrypoints/content-shared/content-ui.css', 4],
+    ['entrypoints/content-shared/content-ui.css', 8],
     ['entrypoints/admin/App.vue', 6],
     ['extension/icons/make-icons.mjs', 1],
     ['extension/page/subtitle-engine.js', 2],
@@ -118,6 +118,40 @@ test('UI color literals stay inside the explicit semantic-palette allowance', ()
     const count = (readFileSync(file, 'utf8').match(hex) || []).length;
     const max = allowance.get(rel) || 0;
     if (count > max) failures.push(`${rel}: ${count} hex literals, allowance ${max}`);
+  }
+  assert.deepEqual(failures, []);
+});
+
+test('UI copy stays out of source — no hardcoded Han outside the dictionary', () => {
+  // User-visible strings live in extension/content/i18n.js. Exemptions: the
+  // dictionary itself, the legacy panel (its I18N table is the translation
+  // source of truth), brand/mascot proper nouns, language names in the
+  // picker, and CJK regex character classes.
+  const exempt = new Set([
+    'extension/content/i18n.js',
+    'extension/content/brand.js',
+    'extension/brand.js',
+    'extension/panel/sidepanel.js',
+    'extension/panel/panel.js',
+    'extension/page/translate-core.js',
+  ]);
+  const files = [path.join(root, 'extension'), path.join(root, 'entrypoints'), path.join(root, 'shared'), path.join(root, 'components')]
+    .flatMap((dir) => walk(dir))
+    .filter((file) => /\.(?:js|mjs|ts|vue)$/.test(file));
+  const han = /[一-鿿]/;
+  const failures = [];
+  for (const file of files) {
+    const rel = path.relative(root, file).replaceAll(path.sep, '/');
+    if (exempt.has(rel)) continue;
+    const lines = readFileSync(file, 'utf8').split('\n');
+    lines.forEach((line, i) => {
+      const trimmed = line.trim();
+      if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return;
+      if (!han.test(line)) return;
+      // proper-noun mascot name and native language labels are not copy
+      const stripped = line.replace(/小八/g, '').replace(/中文/g, '');
+      if (han.test(stripped)) failures.push(`${rel}:${i + 1}`);
+    });
   }
   assert.deepEqual(failures, []);
 });

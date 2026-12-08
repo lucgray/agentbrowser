@@ -1,4 +1,5 @@
 import { defineBackground } from 'wxt/utils/define-background';
+import '../extension/content/i18n.js';
 import '../extension/background/sw.js';
 
 export default defineBackground({

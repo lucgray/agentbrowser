@@ -6,6 +6,7 @@ import {
   Languages, MoreHorizontal, Square, Volume2, X,
 } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
+import { t } from '../../shared/i18n';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { MessageResponse } from '@/components/ai-elements/message';
 import {
@@ -49,7 +50,6 @@ const SPACE_TR_KEY = 'abSpaceTranslate';
 const YIELD_KEY = 'abYieldForeign';
 const FLOAT_THEMES = new Set(['frost', 'ink', 'paper']);
 const HOST_TAG = 'myna-selection-ui';
-const POP_TITLES: Record<string, string> = { tr: '翻译', dict: '词典', parse: '长难句解析' };
 
 const floatingAskEnabled = ref(true);
 const autoSelectionEnabled = ref(true);
@@ -80,7 +80,7 @@ const vocabSaved = ref<'unknown' | 'yes' | 'no' | 'adding'>('unknown');
 const chipVisible = ref(false);
 const chipPos = ref({ left: 0, top: 0 });
 const chipWord = ref('');
-const chipLabel = ref('＋ 生词');
+const chipLabel = ref(t('sel.vocabChip'));
 
 let currentSelectionContext: SelectionContextPayload | null = null;
 let lastRightClickContext: SelectionContextPayload | null = null;
@@ -98,10 +98,10 @@ let mounted = true;
 
 const plugins = () => (window as any).__abPlugins as PluginBus | undefined;
 const guard = () => (window as any).__abFloatGuard as FloatGuard | undefined;
-const popTitle = computed(() => POP_TITLES[popMode.value] || POP_TITLES.tr);
+const popTitle = computed(() => t(popMode.value === 'dict' ? 'sel.dict' : popMode.value === 'parse' ? 'sel.parseShort' : 'sel.translate'));
 const canDict = computed(() => isWordLike(popText.value));
 const canParse = computed(() => popText.value.trim().length > 15);
-const popExtraTitle = computed(() => popExtra.value?.mode === 'dict' ? '词典' : '长难句解析');
+const popExtraTitle = computed(() => t(popExtra.value?.mode === 'dict' ? 'sel.dict' : 'sel.parseShort'));
 
 function logWarn(...args: unknown[]) {
   console.warn('[agentbrowser]', ...args);
@@ -138,9 +138,9 @@ const barItems = computed(() => {
   const P = plugins();
   const on = (id: string) => !P?.toolbarEnabled || P.toolbarEnabled(id);
   const items: Array<{ id: string; icon: any; label: string; run: (e?: MouseEvent) => any }> = [];
-  if (on('core:ask')) items.push({ id: 'core:ask', icon: Sparkles, label: '问 AI', run: handleAskClick });
-  if (on('core:translate')) items.push({ id: 'core:translate', icon: Languages, label: '翻译', run: handleTranslateClick });
-  items.push({ id: 'core:more', icon: MoreHorizontal, label: '更多', run: toggleMoreMenu });
+  if (on('core:ask')) items.push({ id: 'core:ask', icon: Sparkles, label: t('sw.menuAsk'), run: handleAskClick });
+  if (on('core:translate')) items.push({ id: 'core:translate', icon: Languages, label: t('sel.translate'), run: handleTranslateClick });
+  items.push({ id: 'core:more', icon: MoreHorizontal, label: t('sel.more'), run: toggleMoreMenu });
   return items;
 });
 
@@ -159,10 +159,10 @@ function buildMenuEntries() {
   const on = (id: string) => !P?.toolbarEnabled || P.toolbarEnabled(id);
   const entries: MenuEntry[] = [];
   const core: MenuEntry[] = [
-    { key: 'core:copy', id: 'copy', label: '复制', run: () => handleCopyClick(), core: true },
-    { key: 'core:speak', id: 'speak', label: '朗读', run: () => speakText(currentSelectionContext?.text || ''), core: true },
-    { key: 'core:dict', id: 'dict', label: '词典', run: () => openPopupWith('dict'), core: true },
-    { key: 'core:parse', id: 'parse', label: '长难句', run: () => openPopupWith('parse'), core: true },
+    { key: 'core:copy', id: 'copy', label: t('sel.copy'), run: () => handleCopyClick(), core: true },
+    { key: 'core:speak', id: 'speak', label: t('sel.speak'), run: () => speakText(currentSelectionContext?.text || ''), core: true },
+    { key: 'core:dict', id: 'dict', label: t('sel.dict'), run: () => openPopupWith('dict'), core: true },
+    { key: 'core:parse', id: 'parse', label: t('sel.parse'), run: () => openPopupWith('parse'), core: true },
   ];
   for (const item of core) if (on(item.key)) entries.push(item);
   for (const action of P?.toolbarActions?.() || []) {
@@ -212,7 +212,7 @@ async function addPopVocab() {
 }
 async function addChipVocab() {
   const ok = await vocabAdd(chipWord.value);
-  chipLabel.value = ok ? '已加入生词本' : '加入失败';
+  chipLabel.value = t(ok ? 'sel.vocabSaved' : 'sel.vocabFailed');
   setTimeout(() => { chipVisible.value = false; }, 1100);
 }
 
@@ -380,10 +380,10 @@ async function runDict() {
     popBusy.value = '';
     popExtra.value = res?.success && res.text
       ? { mode: 'dict', data: String(res.text) }
-      : { mode: 'dict', data: null, err: `查询失败：${res?.error || '未知错误'}` };
+      : { mode: 'dict', data: null, err: t('sel.dictFailed', { error: res?.error || t('sel.errorUnknown') }) };
   } catch (err) {
     popBusy.value = '';
-    popExtra.value = { mode: 'dict', data: null, err: '扩展未连接' };
+    popExtra.value = { mode: 'dict', data: null, err: t('sel.disconnected') };
     logWarn('dict analyze failed', err);
   }
   void refreshVocabState();
@@ -397,10 +397,10 @@ async function runParse() {
     popBusy.value = '';
     popExtra.value = res?.success && Array.isArray(res.segments) && res.segments.length
       ? { mode: 'parse', data: res.segments, annotated: null }
-      : { mode: 'parse', data: null, err: `解析失败：${res?.error || '未返回成分'}` };
+      : { mode: 'parse', data: null, err: t('sel.parseFailed', { error: res?.error || t('sel.parseNoSegments') }) };
   } catch (err) {
     popBusy.value = '';
-    popExtra.value = { mode: 'parse', data: null, err: '扩展未连接' };
+    popExtra.value = { mode: 'parse', data: null, err: t('sel.disconnected') };
     logWarn('parse analyze failed', err);
   }
 }
@@ -418,7 +418,7 @@ function annotateSegments() {
     const result = api.add({
       quote,
       style: 'underline',
-      comment: `${seg.role || '成分'}${seg.note ? ` — ${seg.note}` : ''}`,
+      comment: `${seg.role || t('sel.parseSegment', { index: 0 }).replace(/\d+/, '')}${seg.note ? ` — ${seg.note}` : ''}`,
       color: roleColor(i),
       author: 'agent',
     });
@@ -483,12 +483,12 @@ async function handleTranslateClick(e?: MouseEvent) {
     if (response?.success && response.text) {
       popTranslated.value = String(response.text);
     } else {
-      popTranslated.value = `翻译失败：${response?.error || '未知错误'}`;
+      popTranslated.value = t('sel.translateFailed', { error: response?.error || t('sel.errorUnknown') });
       popTranslatedError.value = true;
     }
   } catch (err) {
     popBusy.value = '';
-    popTranslated.value = '翻译不可用：扩展未连接';
+    popTranslated.value = t('sel.translateDisconnected');
     popTranslatedError.value = true;
     logWarn('translate service call failed', err);
   }
@@ -709,7 +709,7 @@ function onPopupMouseUp() {
     const text = selection.toString().trim();
     if (!isWordLike(text)) return;
     chipWord.value = text;
-    chipLabel.value = '＋ 生词';
+    chipLabel.value = t('sel.vocabChip');
     const rect = selection.getRangeAt(0).getBoundingClientRect();
     chipPos.value = { left: rect.left + window.scrollX, top: rect.bottom + window.scrollY + 4 };
     chipVisible.value = true;
@@ -857,7 +857,7 @@ onUnmounted(() => {
     :data-abtheme="floatTheme"
     :style="{ left: `${menuPos.left}px`, top: `${menuPos.top}px` }"
   >
-    <div class="myna-menu-label">选择操作</div>
+    <div class="myna-menu-label">{{ t('sel.actions') }}</div>
     <template v-for="entry in menuEntries" :key="entry.key">
       <div v-if="entry.kind === 'palette'" class="myna-palette-row">
         <component :is="actionIcon(entry)" :size="14" />
@@ -922,30 +922,30 @@ onUnmounted(() => {
   >
     <div class="myna-card-header">
       <span class="myna-card-title">{{ popTitle }}</span>
-      <Button type="button" variant="ghost" size="icon-xs" title="关闭" @click.stop.prevent="hideTrPop">
+      <Button type="button" variant="ghost" size="icon-xs" :title="t('sel.close')" @click.stop.prevent="hideTrPop">
         <X :size="14" />
       </Button>
     </div>
     <div class="myna-card-body">
       <div class="myna-source-text">{{ popText }}</div>
       <div v-if="popMode === 'tr'" class="myna-result-text" :class="{ 'is-error': popTranslatedError }">
-        <span v-if="popBusy === 'tr'" class="opacity-60">翻译中…</span>
+        <span v-if="popBusy === 'tr'" class="opacity-60">{{ t('sel.translating') }}</span>
         <template v-else>{{ popTranslated || '—' }}</template>
       </div>
       <div class="myna-actions">
-        <Button type="button" variant="outline" size="xs" title="朗读" @click.stop.prevent="toggleSpeak">
+        <Button type="button" variant="outline" size="xs" :title="t('sel.speak')" @click.stop.prevent="toggleSpeak">
           <Square v-if="popSpeaking" :size="12" />
           <Volume2 v-else :size="12" />
-          <span>{{ popSpeaking ? '停止' : '朗读' }}</span>
+          <span>{{ popSpeaking ? t('sel.stop') : t('sel.speak') }}</span>
         </Button>
-        <Button type="button" variant="outline" size="xs" title="复制" @click.stop.prevent="copyPopText">
-          <Copy :size="12" /><span>复制</span>
+        <Button type="button" variant="outline" size="xs" :title="t('sel.copy')" @click.stop.prevent="copyPopText">
+          <Copy :size="12" /><span>{{ t('sel.copy') }}</span>
         </Button>
-        <Button v-if="canDict" type="button" variant="outline" size="xs" :disabled="popBusy === 'dict'" title="词典释义" @click.stop.prevent="runDict">
-          <BookOpen :size="12" /><span>{{ popBusy === 'dict' ? '词典…' : '词典' }}</span>
+        <Button v-if="canDict" type="button" variant="outline" size="xs" :disabled="popBusy === 'dict'" :title="t('sel.dictTitle')" @click.stop.prevent="runDict">
+          <BookOpen :size="12" /><span>{{ popBusy === 'dict' ? t('sel.dictBusy') : t('sel.dict') }}</span>
         </Button>
-        <Button v-if="canParse" type="button" variant="outline" size="xs" :disabled="popBusy === 'parse'" title="长难句结构解析" @click.stop.prevent="runParse">
-          <Puzzle :size="12" /><span>{{ popBusy === 'parse' ? '解析…' : '长难句' }}</span>
+        <Button v-if="canParse" type="button" variant="outline" size="xs" :disabled="popBusy === 'parse'" :title="t('sel.parseTitle')" @click.stop.prevent="runParse">
+          <Puzzle :size="12" /><span>{{ popBusy === 'parse' ? t('sel.parsing') : t('sel.parse') }}</span>
         </Button>
       </div>
       <div v-if="popExtra" class="myna-extra">
@@ -954,23 +954,23 @@ onUnmounted(() => {
         <template v-else-if="popExtra.mode === 'dict'">
           <MessageResponse :content="String(popExtra.data || '')" class="text-xs" />
           <Button type="button" variant="secondary" size="xs" class="mt-2" :disabled="vocabSaved === 'yes' || vocabSaved === 'adding'" @click.stop.prevent="addPopVocab">
-            {{ vocabSaved === 'yes' ? '已在生词本' : vocabSaved === 'adding' ? '加入中…' : '加入生词本' }}
+            {{ vocabSaved === 'yes' ? t('sel.vocabSaved') : vocabSaved === 'adding' ? t('sel.vocabAdding') : t('sel.vocabAdd') }}
           </Button>
         </template>
         <template v-else-if="popExtra.mode === 'parse' && Array.isArray(popExtra.data)">
           <div>
             <div v-for="(seg, index) in popExtra.data" :key="index" class="myna-parse-row">
               <span class="myna-parse-dot" :style="{ background: roleColor(index) }" />
-              <span class="myna-parse-role">{{ seg.role || `片段${index + 1}` }}</span>
+              <span class="myna-parse-role">{{ seg.role || t('sel.parseSegment', { index: index + 1 }) }}</span>
               <span>{{ seg.text || '' }}</span>
               <div v-if="seg.zh" class="myna-parse-zh">{{ seg.zh }}</div>
               <div v-if="seg.note" class="myna-parse-note">{{ seg.note }}</div>
             </div>
           </div>
           <Button v-if="popExtra.annotated == null" type="button" variant="secondary" size="xs" class="mt-2" @click.stop.prevent="annotateSegments">
-            标注到页面
+            {{ t('sel.parseAnnotate') }}
           </Button>
-          <div v-else class="mt-2 text-xs opacity-70">已在页面标注 {{ popExtra.annotated }} 处</div>
+          <div v-else class="mt-2 text-xs opacity-70">{{ t('sel.parseAnnotated', { count: popExtra.annotated }) }}</div>
         </template>
       </div>
     </div>

@@ -6,6 +6,7 @@
 // panel renders a direct turn exactly like a hubbed one.
 
 import { DIRECT_TOOLS } from './direct-schema.js';
+import '../content/i18n.js';
 
 const MAX_TOOL_ITERATIONS = 8;
 const MAX_TEXT = 8000;
@@ -306,7 +307,7 @@ export function capabilitiesFor(cfg) {
     adapters: [
       {
         name: `direct-${cfg.provider}`,
-        label: cfg.provider === 'openai' ? 'OpenAI 直连' : 'Anthropic 直连',
+        label: globalThis.MynaI18n.t(cfg.provider === 'openai' ? 'adapter.openaiDirect' : 'adapter.anthropicDirect'),
         models: [{ id: model, label: model }],
         defaultModel: model,
         ready: true,

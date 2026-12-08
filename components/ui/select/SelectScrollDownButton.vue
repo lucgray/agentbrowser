@@ -17,10 +17,10 @@ const forwardedProps = useForwardProps(delegatedProps)
   <SelectScrollDownButton
     data-slot="select-scroll-down-button"
     v-bind="forwardedProps"
-    :class="cn('flex cursor-default items-center justify-center py-1', props.class)"
+    :class="cn('flex cursor-default items-center justify-center py-0.5 text-muted-foreground/50 transition-colors hover:text-foreground hover:bg-accent/60', props.class)"
   >
     <slot>
-      <ChevronDown class="size-4" />
+      <ChevronDown class="size-3" />
     </slot>
   </SelectScrollDownButton>
 </template>

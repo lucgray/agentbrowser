@@ -11,6 +11,7 @@ import {
   XIcon,
 } from '@lucide/vue'
 import { computed, ref } from 'vue'
+import { t, localizedData } from '../../shared/i18n'
 import { createChromePluginPageBridge } from '../../shared/adapters/chrome-plugin-page-bridge'
 import { PLUGIN_CAPABILITY_REGISTRY, pluginCapability } from '../../shared/domain/plugins'
 import { useChatStore } from '../../shared/stores/chat'
@@ -28,20 +29,6 @@ const view = ref<'plugins' | 'apis'>('plugins')
 const query = ref('')
 const category = ref('all')
 const selectedPluginId = ref<string | null>(null)
-
-const CATEGORY_LABELS: Record<string, string> = {
-  all: 'All',
-  general: 'General',
-  reading: 'Reading',
-  media: 'Media',
-  safety: 'Safety',
-  ai: 'AI',
-  page: 'Page',
-  data: 'Data',
-  runtime: 'Runtime',
-  browser: 'Browser',
-  security: 'Security',
-}
 
 const CATEGORY_ORDER = ['all', 'reading', 'media', 'safety', 'general']
 
@@ -101,7 +88,9 @@ const capabilityGroups = computed(() => {
 })
 
 function categoryLabel(id: string) {
-  return CATEGORY_LABELS[id] || id.replace(/-/g, ' ')
+  const key = `plugins.cat.${id}`
+  const translated = t(key)
+  return translated === key ? id.replace(/-/g, ' ') : translated
 }
 
 function capabilityDefinition(id: string) {
@@ -133,8 +122,8 @@ function actionsForPlugin(pluginId: string) {
 }
 
 function actionLabel(kind: PluginActionKind, fallback: string) {
-  if (kind === 'toggle-page-translate') return plugins.translate.active ? 'Stop translation' : 'Translate page'
-  if (kind === 'toggle-reader-mode') return plugins.readerActive ? 'Exit reading mode' : 'Reading mode'
+  if (kind === 'toggle-page-translate') return t(plugins.translate.active ? 'plugins.stopTranslation' : 'plugins.translatePage')
+  if (kind === 'toggle-reader-mode') return t(plugins.readerActive ? 'plugins.exitReader' : 'plugins.readerMode')
   return fallback
 }
 
@@ -152,43 +141,43 @@ function closeDetail() {
 </script>
 
 <template>
-  <section class="plugin-overlay plugin-store" aria-label="Plugin store">
+  <section class="plugin-overlay plugin-store" :aria-label="t('plugins.title')">
     <header class="plugin-header store-header">
       <div v-if="selectedPlugin" class="store-detail-title">
-        <button class="icon-button" type="button" aria-label="Back to plugins" @click="closeDetail">
+        <button class="icon-button" type="button" :aria-label="t('plugins.back')" @click="closeDetail">
           <ArrowLeftIcon :size="16" />
         </button>
         <div>
-          <strong>{{ selectedPlugin.name }}</strong>
+          <strong>{{ localizedData(selectedPlugin.zh?.name, selectedPlugin.name) }}</strong>
           <span>v{{ selectedPlugin.version }} · {{ categoryLabel(selectedPlugin.category) }}</span>
         </div>
       </div>
       <div v-else>
-        <strong>Plugin store</strong>
-        <span>{{ activeCount }} active · {{ plugins.plugins.length }} installed</span>
+        <strong>{{ t('plugins.title') }}</strong>
+        <span>{{ t('plugins.stats', { active: activeCount, total: plugins.plugins.length }) }}</span>
       </div>
-      <button class="icon-button" type="button" aria-label="Close plugin store" @click="$emit('close')">
+      <button class="icon-button" type="button" :aria-label="t('plugins.closeStore')" @click="$emit('close')">
         <XIcon :size="16" />
       </button>
     </header>
 
     <template v-if="!selectedPlugin">
-      <div class="store-tabs" role="tablist" aria-label="Plugin store sections">
+      <div class="store-tabs" role="tablist" :aria-label="t('plugins.sections')">
         <button type="button" :class="{ active: view === 'plugins' }" @click="view = 'plugins'">
-          Plugins
+          {{ t('plugins.plugins') }}
         </button>
         <button type="button" :class="{ active: view === 'apis' }" @click="view = 'apis'">
-          Capability APIs
+          {{ t('plugins.capabilityApis') }}
         </button>
       </div>
 
       <label class="store-search">
         <SearchIcon :size="14" />
-        <input v-model="query" type="search" placeholder="Search plugins, tools, and capabilities">
+        <input v-model="query" type="search" :placeholder="t('plugins.search')">
       </label>
     </template>
 
-    <div v-if="view === 'plugins' && !selectedPlugin" class="category-row" aria-label="Plugin categories">
+    <div v-if="view === 'plugins' && !selectedPlugin" class="category-row" :aria-label="t('plugins.categories')">
       <button
         v-for="item in categories"
         :key="item"
@@ -205,10 +194,10 @@ function closeDetail() {
         {{ plugins.error }}
       </p>
       <p v-if="!plugins.loaded" class="plugin-empty">
-        Loading plugins…
+        {{ t('plugins.loading') }}
       </p>
       <p v-else-if="!plugins.plugins.length" class="plugin-empty">
-        Plugins are available when the local hub is connected.
+        {{ t('plugins.hubRequired') }}
       </p>
 
       <template v-else-if="selectedPlugin">
@@ -219,11 +208,11 @@ function closeDetail() {
           <div class="detail-copy">
             <div class="detail-status-row">
               <span class="plugin-state" :class="{ on: selectedPlugin.enabled }">
-                {{ selectedPlugin.enabled ? 'Enabled' : 'Disabled' }}
+                {{ selectedPlugin.enabled ? t('plugins.enabled') : t('plugins.disabled') }}
               </span>
-              <span v-if="selectedPlugin.builtin" class="built-in-pill">Built in</span>
+              <span v-if="selectedPlugin.builtin" class="built-in-pill">{{ t('plugins.builtIn') }}</span>
             </div>
-            <p>{{ selectedPlugin.description }}</p>
+            <p>{{ localizedData(selectedPlugin.zh?.description, selectedPlugin.description) }}</p>
           </div>
           <button
             class="plugin-switch"
@@ -231,7 +220,7 @@ function closeDetail() {
             type="button"
             role="switch"
             :aria-checked="selectedPlugin.enabled"
-            :aria-label="`${selectedPlugin.enabled ? 'Disable' : 'Enable'} ${selectedPlugin.name}`"
+            :aria-label="`${t(selectedPlugin.enabled ? 'plugins.disable' : 'plugins.enable')} ${selectedPlugin.name}`"
             @click="plugins.setEnabled(selectedPlugin.id, !selectedPlugin.enabled)"
           >
             <span />
@@ -239,7 +228,7 @@ function closeDetail() {
         </section>
 
         <section v-if="selectedPlugin.enabled && actionsForPlugin(selectedPlugin.id).length" class="detail-section">
-          <h3>Actions on this page</h3>
+          <h3>{{ t('plugins.actionsOnPage') }}</h3>
           <div class="plugin-actions detail-actions">
             <button
               v-for="action in actionsForPlugin(selectedPlugin.id)"
@@ -255,50 +244,50 @@ function closeDetail() {
         </section>
 
         <section class="detail-section">
-          <h3>Uses Myna APIs</h3>
+          <h3>{{ t('plugins.usesApis') }}</h3>
           <div v-if="selectedPlugin.capabilities.uses.length" class="capability-list">
             <article v-for="id in selectedPlugin.capabilities.uses" :key="id" class="capability-row">
-              <span class="capability-status" :class="capabilityDefinition(id)?.status || 'unknown'">
-                {{ capabilityDefinition(id)?.status || 'unknown' }}
+              <span class="capability-status" :class="capabilityDefinition(id)?.status || t('plugins.unknown')">
+                {{ capabilityDefinition(id)?.status || t('plugins.unknown') }}
               </span>
               <div>
                 <strong>{{ capabilityDefinition(id)?.name || id }}</strong>
-                <code>{{ capabilityDefinition(id)?.interface || 'Undeclared capability' }}</code>
+                <code>{{ capabilityDefinition(id)?.interface || t('plugins.undeclared') }}</code>
                 <p>{{ capabilityDefinition(id)?.description }}</p>
               </div>
             </article>
           </div>
           <p v-else class="detail-empty">
-            This plugin does not declare host API usage yet.
+            {{ t('plugins.noApiUsage') }}
           </p>
         </section>
 
         <section class="detail-section">
-          <h3>Provides to other plugins</h3>
+          <h3>{{ t('plugins.providesTo') }}</h3>
           <div v-if="selectedPlugin.capabilities.provides.length" class="capability-list">
             <article v-for="id in selectedPlugin.capabilities.provides" :key="id" class="capability-row">
-              <span class="capability-status" :class="capabilityDefinition(id)?.status || 'unknown'">
-                {{ capabilityDefinition(id)?.status || 'unknown' }}
+              <span class="capability-status" :class="capabilityDefinition(id)?.status || t('plugins.unknown')">
+                {{ capabilityDefinition(id)?.status || t('plugins.unknown') }}
               </span>
               <div>
                 <strong>{{ capabilityDefinition(id)?.name || id }}</strong>
-                <code>{{ capabilityDefinition(id)?.interface || 'Undeclared capability' }}</code>
+                <code>{{ capabilityDefinition(id)?.interface || t('plugins.undeclared') }}</code>
                 <p>{{ capabilityDefinition(id)?.description }}</p>
               </div>
             </article>
           </div>
           <p v-else class="detail-empty">
-            No reusable service is exported yet.
+            {{ t('plugins.noProvides') }}
           </p>
         </section>
 
         <section class="detail-section">
-          <h3>Agent tools</h3>
+          <h3>{{ t('plugins.agentTools') }}</h3>
           <div v-if="selectedPlugin.tools.length" class="tool-token-list">
             <code v-for="tool in selectedPlugin.tools" :key="tool">{{ tool }}</code>
           </div>
           <p v-else class="detail-empty">
-            This plugin changes agent behavior without exposing additional tools.
+            {{ t('plugins.noToolsNote') }}
           </p>
         </section>
       </template>
@@ -308,7 +297,7 @@ function closeDetail() {
           <h3>{{ categoryLabel(group.id) }}</h3>
           <article v-for="capability in group.items" :key="capability.id" class="capability-row api-row">
             <span class="capability-status" :class="capability.status">
-              {{ capability.status }}
+              {{ t(`plugins.status${capability.status.charAt(0).toUpperCase()}${capability.status.slice(1)}`) }}
             </span>
             <div>
               <strong>{{ capability.name }}</strong>
@@ -318,7 +307,7 @@ function closeDetail() {
           </article>
         </section>
         <p v-if="!capabilityGroups.length" class="plugin-empty">
-          No capability matches this search.
+          {{ t('plugins.noCapabilityMatch') }}
         </p>
       </template>
 
@@ -337,17 +326,17 @@ function closeDetail() {
           </div>
           <div class="plugin-main">
             <div class="plugin-title-row">
-              <strong>{{ plugin.name }}</strong>
-              <span v-if="plugin.builtin">Built in</span>
+              <strong>{{ localizedData(plugin.zh?.name, plugin.name) }}</strong>
+              <span v-if="plugin.builtin">{{ t('plugins.builtIn') }}</span>
             </div>
-            <p>{{ plugin.description }}</p>
+            <p>{{ localizedData(plugin.zh?.description, plugin.description) }}</p>
             <div v-if="capabilityBadges(plugin).length" class="capability-badges">
               <span v-for="badge in capabilityBadges(plugin)" :key="badge">{{ badge }}</span>
             </div>
             <div class="plugin-meta">
               <span>{{ categoryLabel(plugin.category) }}</span>
-              <span>{{ plugin.tools.length }} agent {{ plugin.tools.length === 1 ? 'tool' : 'tools' }}</span>
-              <span>{{ plugin.enabled ? 'Enabled' : 'Disabled' }}</span>
+              <span>{{ t('plugins.toolCount', { count: plugin.tools.length }) }}</span>
+              <span>{{ plugin.enabled ? t('plugins.enabled') : t('plugins.disabled') }}</span>
             </div>
           </div>
           <button
@@ -356,19 +345,19 @@ function closeDetail() {
             type="button"
             role="switch"
             :aria-checked="plugin.enabled"
-            :aria-label="`${plugin.enabled ? 'Disable' : 'Enable'} ${plugin.name}`"
+            :aria-label="`${t(plugin.enabled ? 'plugins.disable' : 'plugins.enable')} ${plugin.name}`"
             @click.stop="plugins.setEnabled(plugin.id, !plugin.enabled)"
           >
             <span />
           </button>
         </article>
         <p v-if="!filteredPlugins.length" class="plugin-empty">
-          No plugin matches this search.
+          {{ t('plugins.noPluginMatch') }}
         </p>
       </template>
 
       <p class="plugin-note">
-        Stable APIs are implemented extension points. Planned APIs are design commitments for the plugin runtime, not yet callable.
+        {{ t('plugins.stableNote') }}
       </p>
     </div>
   </section>
