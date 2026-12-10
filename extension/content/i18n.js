@@ -396,6 +396,13 @@
     'panel.toolResult': 'Result',
     'panel.worked': 'Worked',
     'panel.workedDuration': 'Worked for {seconds}s',
+    'panel.history': 'History',
+    'panel.historyEmpty': 'No conversations yet',
+    'panel.historyUntitled': 'Untitled conversation',
+    'panel.retry': 'Retry',
+    'panel.errShutdown': 'The agent is shutting down — retry in a moment',
+    'panel.errInvalidKey': 'Invalid API key — sign in first',
+    'panel.errHubOffline': 'Hub not connected — start the local hub',
   };
 
   const ZH = {
@@ -778,6 +785,13 @@
     'panel.toolResult': '结果',
     'panel.worked': '已完成工作',
     'panel.workedDuration': '工作了 {seconds} 秒',
+    'panel.history': '历史对话',
+    'panel.historyEmpty': '暂无历史对话',
+    'panel.historyUntitled': '未命名对话',
+    'panel.retry': '重试',
+    'panel.errShutdown': '代理正在关闭，请稍后重试',
+    'panel.errInvalidKey': 'API key 无效，请先登录',
+    'panel.errHubOffline': 'Hub 未连接，请启动本地 hub',
   };
 
   const DICTS = { en: EN, zh: ZH };

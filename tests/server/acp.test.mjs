@@ -92,3 +92,44 @@ test('session/new failure surfaces as error + done', async () => {
   assert.equal(events[0].kind, 'error');
   assert.equal(events[events.length - 1].kind, 'done');
 }, { timeout: 15000 });
+
+test('a transient "agent is shutting down" error is retried on a fresh process, invisibly', async () => {
+  const { default: os } = await import('node:os');
+  const { default: fs } = await import('node:fs');
+  const marker = path.join(os.tmpdir(), `fake-acp-flaky-${process.pid}-${Date.now()}`);
+  try { fs.unlinkSync(marker); } catch {}
+  const spec = {
+    command: process.execPath,
+    args: [FAKE_AGENT],
+    env: { FAKE_ACP_FLAKY: '1', FAKE_ACP_FLAKY_MARKER: marker }
+  };
+  const session = createAcpSpecSession('acp-flaky', spec, { model: null });
+  const events = await collect(session, 'run the tests');
+  session.dispose();
+
+  // regression: the upstream draining error must never reach the panel as a
+  // dead-end error — the adapter retries once on a fresh process (shipped
+  // bug: first message after agent shutdown was a manual-retry dead end)
+  assert.equal(events.some((e) => e.kind === 'error'), false, JSON.stringify(events));
+  const tokens = events.filter((e) => e.kind === 'token').map((e) => e.text);
+  assert.deepEqual(tokens, ['Checking the code. ', 'All green.']);
+  assert.equal(events[events.length - 1].kind, 'done');
+  try { fs.unlinkSync(marker); } catch {}
+}, { timeout: 20000 });
+
+test('a persistent shutdown error still surfaces after the single retry', async () => {
+  // FLAKY fails only the first prompt; two sessions means both prompts of the
+  // retried send fail only when the agent never recovers — emulate by making
+  // every prompt fail.
+  const spec = {
+    command: process.execPath,
+    args: [FAKE_AGENT],
+    env: { FAKE_ACP_FLAKY: 'all' }
+  };
+  const session = createAcpSpecSession('acp-flaky-all', spec, { model: null });
+  const events = await collect(session, 'hi');
+  session.dispose();
+  const err = events.find((e) => e.kind === 'error');
+  assert.match(err.message, /shutting down/);
+  assert.equal(events[events.length - 1].kind, 'done');
+}, { timeout: 20000 });

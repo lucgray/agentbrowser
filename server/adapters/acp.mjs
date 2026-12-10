@@ -33,6 +33,11 @@ const ACP_PROTOCOL_VERSION = 1;
 // Handshake and session setup requests get a bounded wait; session/prompt has
 // no timeout (a turn legitimately runs as long as the agent needs).
 const CONTROL_TIMEOUT_MS = 30000;
+// "The agent is shutting down; retry in a moment" is the agent's own draining
+// signal — transient, not a failure. One retry on a fresh process after a
+// short backoff is what the upstream message literally asks for.
+const RETRY_BACKOFF_MS = 2000;
+const TRANSIENT_ERROR = /shutting down|retry in a moment/i;
 
 // Spawn lines per CLI. `bin` is what probeAdapter checks for on PATH — for the
 // npm-wrapped agents the wrapper self-provisions (codex-acp bundles
@@ -421,7 +426,10 @@ export function createAcpSpecSession(name, spec, ctx) {
         state.spawnError = `cannot start "${spec.command} ${spec.args.join(' ')}": ${err.message}`;
         onProcessExit(-1);
       });
-      proc.on('exit', (code) => onProcessExit(code));
+      proc.on('exit', (code) => {
+        if (state.proc !== proc) return; // retired/replaced — not the live process
+        onProcessExit(code);
+      });
 
       const killOnFail = (err) => {
         // A spawned-but-uninitialized agent is unusable — kill it so the next
@@ -499,6 +507,21 @@ export function createAcpSpecSession(name, spec, ctx) {
     }
   }
 
+  function resetProcess() {
+    state.sessionId = null;
+    state.initialized = false;
+    const proc = state.proc;
+    state.proc = null;
+    if (proc) {
+      try {
+        proc.kill('SIGKILL');
+      } catch (err) {
+        // already gone — the draining agent usually is
+        logWarn(`${name} retry-cleanup kill failed`, err);
+      }
+    }
+  }
+
   return {
     async send(text, emit) {
       if (closed) {
@@ -514,16 +537,33 @@ export function createAcpSpecSession(name, spec, ctx) {
       await new Promise((resolve) => {
         turn = { emit, resolve, startedAt: Date.now() };
         (async () => {
-          try {
+          const attempt = async () => {
             await ensureSession();
-            const res = await sendRequest('session/prompt', {
+            return sendRequest('session/prompt', {
               sessionId: state.sessionId,
               prompt: [{ type: 'text', text: String(text) }]
             });
+          };
+          try {
+            await attempt();
             endTurn();
-            void res;
           } catch (err) {
-            endTurn(err && err.message ? err.message : String(err));
+            const msg = err && err.message ? err.message : String(err);
+            if (!closed && TRANSIENT_ERROR.test(msg)) {
+              resetProcess();
+              await new Promise((r) => setTimeout(r, RETRY_BACKOFF_MS));
+              if (!closed) {
+                try {
+                  await attempt();
+                  endTurn();
+                  return;
+                } catch (retryErr) {
+                  endTurn(retryErr && retryErr.message ? retryErr.message : String(retryErr));
+                  return;
+                }
+              }
+            }
+            endTurn(msg);
           }
         })();
       });

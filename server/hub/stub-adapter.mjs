@@ -104,6 +104,13 @@ export function createSession(name, ctx) {
         emit({ kind: "tool_result", id: "stub-tool-3", tool: "tool", ok: true, summary: "skill invoked" });
         await new Promise((resolve) => setTimeout(resolve, SEND_MS / 8));
       }
+      // STUB_ERROR=<text> makes every send fail mid-turn with the given
+      // message — exercises the panel error path (localized chip + retry).
+      if (process.env.STUB_ERROR) {
+        note(`error ${name} #${n}`);
+        emit({ kind: "error", message: process.env.STUB_ERROR });
+        return;
+      }
       note(`done ${name} #${n}`);
       emit({ kind: "token", text: `stub reply ${n}. GOAL: NOT MET` });
       emit({

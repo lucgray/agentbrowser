@@ -24,7 +24,17 @@ const CONTROL_BARS = [
       // that reshuffle wrapper divs — far more durable than counting
       // parentElement hops off an svg.
       const full = box.querySelector("button[aria-label*='ullscreen'], button[aria-label*='\u5168\u5c4f']");
-      if (full && full.parentElement) return full.parentElement as HTMLElement;
+      if (full) {
+        // X sometimes nests the fullscreen button in its own positioned
+        // holder — injecting there stacks our capsule on top of it. Climb
+        // to the real control row: the first ancestor holding several
+        // controls, and anchor inside that instead.
+        let row = full.parentElement as HTMLElement | null;
+        while (row && row !== box && row.childElementCount < 3) {
+          row = row.parentElement as HTMLElement | null;
+        }
+        if (row && row !== box) return row;
+      }
       // Older skin: fall back to the row containing the time display.
       const time = box.querySelector("[data-testid='videoTimeDisplay'], time");
       const row = time?.parentElement?.parentElement;

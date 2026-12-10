@@ -91,3 +91,22 @@ describe('thinking events', () => {
     expect(state.messages.some((m) => m.text.includes('orphan thought'))).toBe(true);
   });
 });
+
+describe('error events', () => {
+  it('mark the system chip as an error so the UI can render retry affordances', () => {
+    let state = startUserTurn(initialChatState(), 'do something');
+    state = reduceChatEvent(state, { kind: 'error', message: 'The agent is shutting down; retry in a moment' });
+    const sys = state.messages.find((m) => m.role === 'system');
+    // regression: errors must carry the error flag — the panel keys its retry
+    // button and error styling off it (shipped bug: errors were dead-end text)
+    expect(sys?.error).toBe(true);
+    expect(state.streaming).toBe(false);
+  });
+
+  it('non-error system messages are not flagged', () => {
+    let state = startUserTurn(initialChatState(), 'hi');
+    state = reduceChatEvent(state, { kind: 'info', message: 'session started' } as never);
+    const sys = state.messages.find((m) => m.role === 'system');
+    expect(sys?.error).toBeFalsy();
+  });
+});

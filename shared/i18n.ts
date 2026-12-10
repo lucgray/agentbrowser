@@ -62,6 +62,22 @@ export function localizedData<T>(zhValue: T | undefined, fallback: T): T {
   return (uiLang.value === 'zh' && zhValue != null && zhValue !== '') ? zhValue : fallback;
 }
 
+// Backend/agent errors arrive as finished English strings from processes we
+// do not control (CLIs, ACP agents). Map the known ones onto localized copy
+// at display time; anything unrecognized passes through verbatim.
+const ERROR_PATTERNS: Array<[RegExp, string]> = [
+  [/shutting down/i, 'panel.errShutdown'],
+  [/invalid api key|run \/login/i, 'panel.errInvalidKey'],
+  [/hub not connected/i, 'panel.errHubOffline'],
+];
+
+export function displayError(text: string): string {
+  for (const [pattern, key] of ERROR_PATTERNS) {
+    if (pattern.test(text)) return t(key);
+  }
+  return text;
+}
+
 export function languageOverride(): string {
   return uiOverride.value;
 }

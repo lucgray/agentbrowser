@@ -35,6 +35,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant' | 'system';
   text: string;
   streaming?: boolean;
+  error?: boolean;
   thinking?: string;
   toolCalls?: ToolCallView[];
   steps?: TurnStep[];
@@ -76,10 +77,10 @@ function updateActiveAssistant(state: ChatState, update: (message: ChatMessage) 
   };
 }
 
-function appendSystem(state: ChatState, text: string, role: 'system' | 'assistant' = 'system'): ChatState {
+function appendSystem(state: ChatState, text: string, role: 'system' | 'assistant' = 'system', error = false): ChatState {
   return {
     ...state,
-    messages: [...state.messages, { id: crypto.randomUUID(), role, text }],
+    messages: [...state.messages, { id: crypto.randomUUID(), role, text, ...(error ? { error: true } : {}) }],
   };
 }
 
@@ -157,7 +158,7 @@ export function reduceChatEvent(state: ChatState, event: ChatEvent): ChatState {
     }
     case 'error': {
       const text = String(event.message ?? 'error');
-      const withError = appendSystem(state, text);
+      const withError = appendSystem(state, text, 'system', true);
       return {
         ...withError,
         messages: withError.messages.map((message) => (

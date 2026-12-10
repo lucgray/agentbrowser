@@ -7,12 +7,37 @@
 // Deterministic scripted behavior — no assertions live here; the test checks
 // what the adapter emitted.
 
+import fs from 'node:fs';
+
 let buffer = '';
 const pendingPermission = new Map();
 // Test hooks via env: FAKE_ACP_NO_SET_MODEL=1 makes session/set_model fail the
 // way devin acp does; FAKE_ACP_ECHO=1 prepends a turn token that echoes the
 // spawn env + last set_config_option call so tests can assert both channels.
 const NO_SET_MODEL = process.env.FAKE_ACP_NO_SET_MODEL === '1';
+// FAKE_ACP_FLAKY=1: the first session/prompt fails the way a draining devin acp
+// process does; later prompts run the normal turn. Exercises the adapter's
+// transient-error retry.
+const FLAKY = process.env.FAKE_ACP_FLAKY === '1' || process.env.FAKE_ACP_FLAKY === 'all';
+const FLAKY_ALL = process.env.FAKE_ACP_FLAKY === 'all';
+// Recovery semantics: the real-world failure is a draining process that gets
+// REPLACED by a healthy one — so the failure must be global (once across all
+// spawned processes), not per-process. FAKE_ACP_FLAKY_MARKER coordinates that:
+// the first prompt to find no marker fails and plants it; anything after is
+// healthy. Without a marker, falls back to per-process first-prompt failure.
+function flakyShouldFail() {
+  if (FLAKY_ALL) return true;
+  if (!FLAKY) return false;
+  const marker = process.env.FAKE_ACP_FLAKY_MARKER;
+  if (!marker) return false;
+  try {
+    fs.readFileSync(marker);
+    return false;
+  } catch {
+    try { fs.writeFileSync(marker, '1'); } catch { /* best effort */ }
+    return true;
+  }
+}
 let configOption = null;
 
 function send(msg) {
@@ -137,7 +162,15 @@ process.stdin.on('data', (chunk) => {
       configOption = msg.params;
       send({ jsonrpc: '2.0', id: msg.id, result: {} });
     } else if (msg.method === 'session/prompt') {
-      runTurn(msg.params.sessionId, msg.id);
+      if (flakyShouldFail()) {
+        send({
+          jsonrpc: '2.0',
+          id: msg.id,
+          error: { code: -32603, message: 'The agent is shutting down; retry in a moment' }
+        });
+      } else {
+        runTurn(msg.params.sessionId, msg.id);
+      }
     }
     // session/cancel and other notifications: ignore.
   }

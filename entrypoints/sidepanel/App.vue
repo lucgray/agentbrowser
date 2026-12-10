@@ -40,10 +40,11 @@ import {
 import { createChromeHubTransport } from '../../shared/adapters/chrome-hub-transport'
 import { createChromeTabContextSource } from '../../shared/adapters/chrome-tab-context'
 import { useChatStore } from '../../shared/stores/chat'
-import { languageOverride, setLanguageOverride, t } from '../../shared/i18n'
+import { displayError, languageOverride, setLanguageOverride, t } from '../../shared/i18n'
 import { usePluginStore } from '../../shared/stores/plugins'
 import MynaBird from './MynaBird.vue'
 import TurnSteps from './TurnSteps.vue'
+import HistoryPanel from './HistoryPanel.vue'
 import BackendPicker from './BackendPicker.vue'
 import PluginStore from './PluginStore.vue'
 import SettingsPanel from './SettingsPanel.vue'
@@ -54,6 +55,7 @@ const transport = createChromeHubTransport()
 const tabContext = createChromeTabContextSource()
 const pluginsOpen = ref(false)
 const settingsOpen = ref(false)
+const historyOpen = ref(false)
 
 onMounted(() => {
   plugins.attach(transport)
@@ -185,6 +187,9 @@ if (reduceMotion) {
           <DropdownMenuItem @select="chat.newChat">
             {{ t('panel.newChat') }}
           </DropdownMenuItem>
+          <DropdownMenuItem @select="historyOpen = true">
+            {{ t('panel.history') }}
+          </DropdownMenuItem>
           <DropdownMenuItem :disabled="!chat.currentTab" @select="chat.toggleCurrentTabIncluded">
             {{ chat.currentTabIncluded ? t('panel.excludeTab') : t('panel.includeTab') }}
           </DropdownMenuItem>
@@ -223,16 +228,20 @@ if (reduceMotion) {
       <button class="new-chat" type="button" @click="chat.newChat">
         {{ t('panel.newChat') }}
       </button>
-      <div class="mascot-mark" aria-label="小八">
-        <MynaBird :state="birdState" :size="44" />
-      </div>
-      <span class="mascot-name">小八</span>
     </div>
 
     <Conversation v-if="chat.messages.length" class="conversation-region">
       <ConversationContent class="conversation-content">
         <template v-for="message in chat.messages" :key="message.id">
-        <div v-if="message.role === 'system'" class="sys-chip">{{ message.text }}</div>
+        <div v-if="message.role === 'system'" class="sys-chip" :class="{ 'sys-error': message.error }">
+          {{ message.error ? displayError(message.text) : message.text }}
+          <button
+            v-if="message.error && !chat.streaming"
+            type="button"
+            class="retry-btn"
+            @click="chat.retryLast()"
+          >{{ t('panel.retry') }}</button>
+        </div>
         <Message
           v-else
           :from="message.role"
@@ -362,6 +371,7 @@ if (reduceMotion) {
       </PromptInput>
     </footer>
 
+    <HistoryPanel v-if="historyOpen" @close="historyOpen = false" />
     <PluginStore v-if="pluginsOpen" @close="pluginsOpen = false" />
     <SettingsPanel v-if="settingsOpen" @close="settingsOpen = false" />
   </div>
